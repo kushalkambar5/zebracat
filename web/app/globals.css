@@ -1,26 +1,139 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, .dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --bg: #ffffff;
+  --bg-subtle: #f6f6f5;
+  --bg-elevated: #ffffff;
+  --fg: #100e0e;
+  --fg-muted: #5c5c58;
+  --fg-subtle: #767672;
+  --border: rgba(16, 14, 14, 0.1);
+  --border-strong: rgba(16, 14, 14, 0.2);
+  --cta-bg: #100e0e;
+  --cta-fg: #ffffff;
+  --accent: #e1004b;
+  --accent-soft: rgba(225, 0, 75, 0.08);
+  --accent-border: rgba(225, 0, 75, 0.24);
+}
+
+html[data-theme="dark"],
+html.dark {
+  color-scheme: dark;
+  --bg: #000000;
+  --bg-subtle: #0a0a0a;
+  --bg-elevated: #111111;
+  --fg: #f5f5f4;
+  --fg-muted: #969692;
+  --fg-subtle: #6e6e6a;
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --cta-bg: #f5f5f4;
+  --cta-fg: #000000;
+  --accent: #ff0055;
+  --accent-soft: rgba(255, 0, 85, 0.1);
+  --accent-border: rgba(255, 0, 85, 0.28);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--bg);
+  --color-foreground: var(--fg);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+html {
+  scroll-behavior: smooth;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+@media (pointer: fine) {
+  html {
+    overscroll-behavior: none;
   }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-feature-settings: "calt" 1, "liga" 1;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+section[id] {
+  scroll-margin-top: 96px;
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.theme-light-only {
+  display: block;
+}
+
+html[data-theme="dark"] .theme-light-only,
+html.dark .theme-light-only {
+  display: none;
+}
+
+.theme-dark-only {
+  display: none;
+}
+
+html[data-theme="dark"] .theme-dark-only,
+html.dark .theme-dark-only {
+  display: block;
+}
+
+.theme-icon-moon,
+.theme-icon-sun {
+  transition-property: opacity, transform, filter;
+  transition-duration: 300ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.theme-icon-moon {
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0px);
+}
+
+.theme-icon-sun {
+  opacity: 0;
+  transform: scale(0.25);
+  filter: blur(4px);
+}
+
+html[data-theme="dark"] .theme-icon-moon,
+html.dark .theme-icon-moon {
+  opacity: 0;
+  transform: scale(0.25);
+  filter: blur(4px);
+}
+
+html[data-theme="dark"] .theme-icon-sun,
+html.dark .theme-icon-sun {
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-icon-moon,
+  .theme-icon-sun {
+    transition: none;
+  }
 }
