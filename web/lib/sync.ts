@@ -53,7 +53,7 @@ export function createViemSyncAdapter(
 
   return {
     async getBlockNumber() {
-      return publicClient.getBlockNumber();
+      return publicClient.getBlockNumber({ cacheTime: 0 });
     },
     async getCommitmentLogs(fromBlock, toBlock) {
       const logs = await publicClient.getLogs({

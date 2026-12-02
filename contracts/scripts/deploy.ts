@@ -35,6 +35,8 @@ async function main() {
     console.log(`Local network detected: deploying MockERC20 for tUSD8...`);
     const mockTusd8 = await viem.deployContract("MockERC20");
     tusd8Address = mockTusd8.address;
+    await mockTusd8.write.mint([deployer.account.address, 1_000_000_000n]);
+    console.log(`Minted 1000 tUSD8 (1000000000 base units) to ${deployer.account.address}`);
   }
 
   let poseidonAddress: Address | undefined = process.env.POSEIDON_T3_ADDRESS
@@ -116,6 +118,12 @@ async function main() {
   console.log(`ShieldedPool:     ${pool.address}`);
   console.log(`Deploy Block:     ${deployBlock}`);
   console.log(`Initial Root:     ${lastRoot}`);
+
+  if (chainId === 31337) {
+    console.log(`E2E_POOL_ADDRESS=${pool.address}`);
+    console.log(`E2E_TUSD8_ADDRESS=${tusd8Address}`);
+    console.log(`E2E_DEPLOY_BLOCK=${deployBlock}`);
+  }
 
   if (chainId === 44005) {
     const outDir = path.join(CONTRACTS_ROOT, "deployments");

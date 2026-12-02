@@ -173,6 +173,7 @@ export function createAevumPublicClient(rpcUrl = "https://rpc-test.qday.info") {
   return createPublicClient({
     chain: qdayAevum,
     transport: http(rpcUrl),
+    cacheTime: 0,
   });
 }
 
