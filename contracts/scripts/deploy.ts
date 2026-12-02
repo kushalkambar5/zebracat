@@ -142,7 +142,8 @@ async function main() {
     fs.writeFileSync(outPath, JSON.stringify(artifact, null, 2) + "\n");
     console.log(`\nSaved deployment record to ${outPath}`);
     console.log(`Explorer: https://explorer-test.qday.info/address/${pool.address}`);
-    console.log(`\nAdd to .env:\nSHIELDED_POOL_ADDRESS=${pool.address}\nSHIELDED_POOL_DEPLOY_BLOCK=${deployBlock}`);
+    console.log(`\nAdd to root .env:\nSHIELDED_POOL_ADDRESS=${pool.address}\nSHIELDED_POOL_DEPLOY_BLOCK=${deployBlock}`);
+    console.log(`\nAdd to web/.env.local:\nNEXT_PUBLIC_SHIELDED_POOL_ADDRESS=${pool.address}\nNEXT_PUBLIC_SHIELDED_POOL_DEPLOY_BLOCK=${deployBlock}`);
   }
 }
 
