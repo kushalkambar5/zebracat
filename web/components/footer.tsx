@@ -3,8 +3,10 @@ import Link from "next/link";
 
 const FOOTER_LINKS = [
   { label: "Dashboard", href: "/app", external: false, route: true },
+  { label: "Send", href: "/send", external: false, route: true },
   { label: "Receive", href: "/receive", external: false, route: true },
-  { label: "Architecture", href: "/#architecture", external: false, route: true },
+  { label: "Activity", href: "/activity", external: false, route: true },
+  { label: "Verify", href: "/verify", external: false, route: true },
   {
     label: "QDay Explorer",
     href: "https://explorer-test.qday.info/",
