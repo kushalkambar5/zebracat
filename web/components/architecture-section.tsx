@@ -2,12 +2,12 @@ const ARCHITECTURE_LAYERS = [
   {
     name: "Layer 1 — Client Device (Browser)",
     detail:
-      "Derives spending, viewing, X25519 encryption, and Ed25519 sender-auth keys locally from one EIP-191 signature via HKDF-SHA256, proves 2-in-2-out Join-Split circuits in a Web Worker, scans ShieldedPool logs via eth_getLogs, and stores encrypted notes in ownerPubKey-namespaced IndexedDB.",
+      "Derives five HKDF-SHA256 subkeys (spendingKey, viewingKey, X25519 encKey, Ed25519 authKey, AES-256-GCM backupEncKey) from one EIP-191 signature, encodes 97-byte Extended Bech32m zc1… addresses with a Poseidon3 Identity Fingerprint, proves 2-in-2-out Join-Split circuits (26,233 R1CS constraints, 9 public signals) in a Web Worker after sender self-verification, scans eth_getLogs in 1,000-block adaptive chunks with 10-block reorg rewind, and stores notes in ownerPubKey-namespaced IndexedDB that zeroes keys on accountsChanged.",
   },
   {
     name: "Layer 2 — QDay Aevum Contracts (44005)",
     detail:
-      "Two minimal Solidity contracts—ShieldedPool.sol and Groth16Verifier.sol—verify BN254 pairing proofs over 9 public signals, maintain a depth-20 PoseidonT3 tree with a 512-root ring buffer, track nullifierSpent in O(1) storage, settle tUSD8 with 0 protocol fee, and emit 384-byte encrypted notes directly in events.",
+      "Minimal immutable contracts—ShieldedPool.sol (6,903 B), Groth16Verifier.sol (2,097 B), and linked PoseidonT3 (23,478 B) locked under 4-stack Poseidon parity—verify BN254 pairing proofs, maintain a depth-20 Merkle tree with a 512-root ring buffer, track nullifierSpent in O(1) storage, enforce Pausable controls that keep Unshields open, charge 0 protocol fee, and emit 384-byte encryptedNotes directly in events.",
   },
 ];
 
@@ -15,17 +15,17 @@ const PROTOCOL_GUARANTEES = [
   {
     title: "Zero Servers & 0% Protocol Fee",
     description:
-      "No Relayer, Indexer, Guardian, Screener, or archive servers exist. Users submit transactions directly through MetaMask paying tQDAY gas, with zero fee deduction from shielded balances.",
+      "No Relayer, Indexer, Guardian, Screener, or archive servers exist. Users submit transactions directly through any EIP-1193 wallet paying tQDAY gas, with zero fee deduction from shielded balances.",
   },
   {
-    title: "Deterministic EIP-191 Recovery",
+    title: "Deterministic EIP-191 Recovery & Backups",
     description:
-      "A single fixed MetaMask signature regenerates the identical zc1... identity and full shielded history from on-chain eth_getLogs after wiping browser storage or switching devices.",
+      "One fixed wallet signature regenerates the identical zc1… identity and syncs full incoming and outgoing history from on-chain eth_getLogs, complemented by encrypted AES-256-GCM JSON vault backups.",
   },
   {
-    title: "Verified Senders & Open Unshields",
+    title: "Cryptographic Attribution & Honest Scope",
     description:
-      "Recipients verify Poseidon4(note) == onChainCommitment and Ed25519 senderSig bound to commitment C, while ShieldedPool Pausable controls never block Unshield withdrawals.",
+      "Recipients verify Poseidon4(note) == onChainCommitment and Ed25519 senderSig bound to commitment C, while the UI discloses EOA tQDAY gas payer visibility and testnet pot15 circuit parameters.",
   },
 ];
 

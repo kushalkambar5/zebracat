@@ -1,7 +1,16 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { useConnection } from "wagmi";
+import { useMounted } from "./app-shell";
+import { ConnectWalletButton } from "./connect-wallet-button";
 
 export function HeroSection() {
+  const mounted = useMounted();
+  const { address, isConnected } = useConnection();
+  const walletConnected = mounted && isConnected && Boolean(address);
+
   return (
     <section className="relative flex min-h-[100svh] w-full flex-col justify-end overflow-hidden bg-[var(--bg)]">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -44,12 +53,16 @@ export function HeroSection() {
             protocol fees.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link
-              href="/app"
-              className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[var(--cta-bg)] px-6 text-[15px] font-medium text-[var(--cta-fg)] transition-[transform,opacity] duration-150 ease-out hover:opacity-90 active:scale-[0.96]"
-            >
-              Launch App
-            </Link>
+            {walletConnected ? (
+              <Link
+                href="/app"
+                className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[var(--cta-bg)] px-6 text-[15px] font-medium text-[var(--cta-fg)] transition-[transform,opacity] duration-150 ease-out hover:opacity-90 active:scale-[0.96]"
+              >
+                Launch App
+              </Link>
+            ) : (
+              <ConnectWalletButton size="lg" align="left" />
+            )}
             <a
               href="#walkthrough"
               className="inline-flex h-11 items-center justify-center rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg)]/80 px-6 text-[15px] font-medium text-[var(--fg)] backdrop-blur-sm transition-[transform,background-color,border-color] duration-150 ease-out hover:bg-[var(--bg-subtle)] active:scale-[0.96]"

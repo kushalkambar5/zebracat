@@ -16,6 +16,9 @@ import { qdayAevum } from "@/lib/wagmi";
 
 interface ConnectWalletButtonProps {
   fullWidth?: boolean;
+  size?: "md" | "lg";
+  align?: "left" | "right";
+  disconnectedLabel?: string;
   onAction?: () => void;
 }
 
@@ -62,6 +65,9 @@ async function addQdayAevumNetwork() {
 
 export function ConnectWalletButton({
   fullWidth = false,
+  size = "md",
+  align = "right",
+  disconnectedLabel = "Connect Wallet",
   onAction,
 }: ConnectWalletButtonProps) {
   const mounted = useMounted();
@@ -197,7 +203,11 @@ export function ConnectWalletButton({
 
   const baseButtonClasses = fullWidth
     ? "inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-[10px] px-5 text-[15px] font-medium transition-[transform,opacity,background-color,border-color] duration-150 ease-out active:scale-[0.96]"
-    : "inline-flex h-10 cursor-pointer items-center justify-center rounded-[8px] px-4 text-[14px] font-medium transition-[transform,opacity,background-color,border-color] duration-150 ease-out active:scale-[0.96]";
+    : size === "lg"
+      ? "inline-flex h-11 cursor-pointer items-center justify-center rounded-[10px] px-6 text-[15px] font-medium transition-[transform,opacity,background-color,border-color] duration-150 ease-out active:scale-[0.96]"
+      : "inline-flex h-10 cursor-pointer items-center justify-center rounded-[8px] px-4 text-[14px] font-medium transition-[transform,opacity,background-color,border-color] duration-150 ease-out active:scale-[0.96]";
+
+  const menuHorizontalClass = align === "left" ? "left-0" : "right-0";
 
   if (!mounted || !isConnected || !address) {
     return (
@@ -213,7 +223,7 @@ export function ConnectWalletButton({
           aria-haspopup="menu"
           className={`${baseButtonClasses} bg-[var(--cta-bg)] text-[var(--cta-fg)] hover:opacity-90 disabled:cursor-wait disabled:opacity-75`}
         >
-          {isConnecting ? "Connecting…" : "Connect Wallet"}
+          {isConnecting ? "Connecting…" : disconnectedLabel}
         </button>
 
         {menuOpen ? (
@@ -222,7 +232,7 @@ export function ConnectWalletButton({
             className={`z-50 mt-2 rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-2 shadow-[0_10px_28px_rgba(0,0,0,0.14)] ${
               fullWidth
                 ? "w-full"
-                : "absolute right-0 w-72"
+                : `absolute ${menuHorizontalClass} w-72`
             }`}
           >
             {connectors.length > 1 ? (
@@ -296,7 +306,7 @@ export function ConnectWalletButton({
         <div
           role="menu"
           className={`z-50 mt-2 rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-2 shadow-[0_10px_28px_rgba(0,0,0,0.14)] ${
-            fullWidth ? "w-full" : "absolute right-0 w-64"
+            fullWidth ? "w-full" : `absolute ${menuHorizontalClass} w-64`
           }`}
         >
           <div className="border-b border-[var(--border)] px-2.5 pb-2.5 pt-1">

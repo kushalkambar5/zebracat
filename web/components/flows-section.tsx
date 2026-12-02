@@ -3,22 +3,22 @@ import { ArrowDownLeft01Icon, SentIcon, Shield02Icon } from "@hugeicons/core-fre
 
 const SHIELDED_FLOWS = [
   {
-    title: "Shield",
+    title: "Deposit",
     icon: Shield02Icon,
     description:
-      "Move wallet tUSD8 into ShieldedPool.sol as an encrypted Poseidon UTXO note commitment, paying only tQDAY gas via MetaMask with zero protocol fee deduction.",
+      "Approve tUSD8 allowance when needed and move public balance into ShieldedPool.sol via transact() as an encrypted Poseidon note commitment, paying only tQDAY gas from your EIP-1193 wallet with zero protocol fee.",
   },
   {
     title: "Private Transfer",
     icon: SentIcon,
     description:
-      "Pay any zc1... address or stateless /pay link using a browser-generated Groth16 proof, uniform 384-byte X25519 ciphertexts in events, and optional Ed25519 sender attribution.",
+      "Pay any 97-byte Extended Bech32m zc1… address or stateless /pay link, or consolidate fragmented notes in one click. Every transfer runs a Web Worker Groth16 proof, emits uniform 384-byte X25519 + AES-256-GCM ciphertexts, and attaches optional Ed25519 Verified Sender attribution.",
   },
   {
-    title: "Unshield",
+    title: "Withdraw",
     icon: ArrowDownLeft01Icon,
     description:
-      "Exit shielded tUSD8 back to any public 0x... address without linking input notes or shielded balances on-chain. Unshields remain permanently unblocked even if deposits are paused.",
+      "Exit shielded tUSD8 back to any public 0x… address via SafeERC20 transfer without linking input notes or shielded balances on-chain. Unshields remain permanently open even if deposits are paused.",
   },
 ];
 

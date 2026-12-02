@@ -6,6 +6,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon, Menu01Icon } from "@hugeicons/core-free-icons";
+import { useConnection } from "wagmi";
+import { useMounted } from "./app-shell";
 import { ConnectWalletButton } from "./connect-wallet-button";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -13,6 +15,7 @@ const LANDING_LINKS = [
   { label: "Shielded Flows", href: "#flows" },
   { label: "Interactive Flow", href: "#walkthrough" },
   { label: "Architecture", href: "#architecture" },
+  { label: "Features", href: "#features" },
   { label: "Network", href: "#network" },
 ];
 
@@ -26,7 +29,10 @@ const APP_LINKS = [
 
 export function Navbar() {
   const pathname = usePathname();
+  const mounted = useMounted();
+  const { address, isConnected } = useConnection();
   const isLanding = pathname === "/";
+  const walletConnected = mounted && isConnected && Boolean(address);
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -112,7 +118,7 @@ export function Navbar() {
           })}
 
           <div className="flex items-center gap-2.5 pl-1">
-            {isLanding ? (
+            {isLanding && walletConnected ? (
               <Link
                 href="/app"
                 className="inline-flex h-10 items-center justify-center rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg)]/80 px-4 text-[14px] font-medium text-[var(--fg)] transition-[background-color,border-color] duration-150 hover:bg-[var(--bg-subtle)]"
@@ -180,7 +186,7 @@ export function Navbar() {
                 </Link>
               )
             )}
-            {isLanding ? (
+            {isLanding && walletConnected ? (
               <Link
                 href="/app"
                 onClick={() => setMobileOpen(false)}

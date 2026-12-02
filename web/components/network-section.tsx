@@ -4,7 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Copy01Icon, Link01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
-import { isPoolConfigured, SHIELDED_POOL_ADDRESS } from "@/lib/wagmi";
+import { useConnection } from "wagmi";
+import { useMounted } from "./app-shell";
+import { ConnectWalletButton } from "./connect-wallet-button";
+import {
+  isPoolConfigured,
+  SHIELDED_POOL_ADDRESS,
+  SHIELDED_POOL_DEPLOY_BLOCK,
+} from "@/lib/wagmi";
 
 interface NetworkRow {
   label: string;
@@ -15,6 +22,9 @@ interface NetworkRow {
 }
 
 export function NetworkSection() {
+  const mounted = useMounted();
+  const { address, isConnected } = useConnection();
+  const walletConnected = mounted && isConnected && Boolean(address);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const poolReady = isPoolConfigured();
 
@@ -36,6 +46,12 @@ export function NetworkSection() {
       mono: true,
     },
     {
+      label: "WebSocket Endpoint",
+      value: "wss://rpc-test.qday.info",
+      copyValue: "wss://rpc-test.qday.info",
+      mono: true,
+    },
+    {
       label: "Block Explorer",
       value: "https://explorer-test.qday.info/",
       href: "https://explorer-test.qday.info/",
@@ -54,9 +70,27 @@ export function NetworkSection() {
       href: poolReady ? `https://explorer-test.qday.info/address/${SHIELDED_POOL_ADDRESS}` : undefined,
       mono: poolReady,
     },
+    ...(poolReady && SHIELDED_POOL_DEPLOY_BLOCK > 0n
+      ? [
+          {
+            label: "Pool Deploy Block",
+            value: SHIELDED_POOL_DEPLOY_BLOCK.toString(),
+            copyValue: SHIELDED_POOL_DEPLOY_BLOCK.toString(),
+            mono: true,
+          },
+        ]
+      : []),
     {
       label: "Protocol Fee",
       value: "0 tUSD8 (gas paid in tQDAY)",
+    },
+    {
+      label: "Circuit & Prover",
+      value: "Groth16 BN254 · 26,233 constraints · 9 public signals · pot15",
+    },
+    {
+      label: "Event Sync",
+      value: "eth_getLogs · 1,000-block chunks · direct browser CORS",
     },
     {
       label: "ZK Verification",
@@ -180,12 +214,16 @@ export function NetworkSection() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Link
-              href="/app"
-              className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[var(--cta-bg)] px-6 text-[15px] font-medium text-[var(--cta-fg)] transition-[transform,opacity] duration-150 ease-out hover:opacity-90 active:scale-[0.96]"
-            >
-              Launch App
-            </Link>
+            {walletConnected ? (
+              <Link
+                href="/app"
+                className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[var(--cta-bg)] px-6 text-[15px] font-medium text-[var(--cta-fg)] transition-[transform,opacity] duration-150 ease-out hover:opacity-90 active:scale-[0.96]"
+              >
+                Launch App
+              </Link>
+            ) : (
+              <ConnectWalletButton size="lg" align="left" />
+            )}
             <a
               href="https://faucet.qday.info/en"
               target="_blank"

@@ -1,5 +1,9 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { useConnection } from "wagmi";
+import { useMounted } from "./app-shell";
 
 const FOOTER_LINKS = [
   { label: "Dashboard", href: "/app", external: false, route: true },
@@ -22,6 +26,13 @@ const FOOTER_LINKS = [
 ];
 
 export function Footer() {
+  const mounted = useMounted();
+  const { address, isConnected } = useConnection();
+  const walletConnected = mounted && isConnected && Boolean(address);
+  const visibleLinks = FOOTER_LINKS.filter(
+    (item) => item.external || walletConnected
+  );
+
   return (
     <footer className="border-t border-[var(--border)] py-12">
       <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-6 sm:flex-row sm:items-center sm:justify-between sm:px-10">
@@ -53,7 +64,7 @@ export function Footer() {
           aria-label="Footer navigation"
           className="flex flex-wrap items-center gap-x-6 gap-y-2"
         >
-          {FOOTER_LINKS.map((item) =>
+          {visibleLinks.map((item) =>
             item.external ? (
               <a
                 key={item.label}

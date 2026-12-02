@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Shield02Icon,
@@ -8,6 +9,8 @@ import {
   ViewIcon,
   ViewOffIcon,
 } from "@hugeicons/core-free-icons";
+import { useConnection } from "wagmi";
+import { useMounted } from "./app-shell";
 
 type ShieldedFlow = "shield" | "transfer" | "unshield";
 type LedgerPerspective = "public" | "recipient";
@@ -28,31 +31,31 @@ interface FlowConfig {
 const FLOW_CONFIG: Record<ShieldedFlow, FlowConfig> = {
   shield: {
     id: "shield",
-    label: "Shield",
+    label: "Deposit",
     summary:
-      "Deposit wallet tUSD8 into ShieldedPool.sol as an encrypted Poseidon UTXO note commitment, paying only tQDAY gas with 0.00 tUSD8 protocol fee.",
+      "Approve tUSD8 when needed, encrypt 384-byte notes with pre-submission self-verification, prove 2-in-2-out Join-Split in a Web Worker, and call ShieldedPool.transact() from your wallet.",
     flowLabel: "Wallet -> ShieldedPool",
     amountLabel: "100.00 tUSD8",
     publicRows: [
       { key: "Contract Call", value: "tUSD8.approve + ShieldedPool.transact" },
       { key: "Public Inflow", value: "+100.00 tUSD8", mono: true },
       { key: "Protocol Fee", value: "0.00 tUSD8 (Gas in tQDAY)", mono: true },
-      { key: "Recipient Address", value: "Shielded (zc1…)", shielded: true },
+      { key: "Recipient Address", value: "Shielded (97B Bech32m zc1…)", shielded: true },
       { key: "Event Payload", value: "2 x 384-byte encryptedNotes" },
       { key: "Merkle Update", value: "Poseidon Depth 20 (512-Root Ring)" },
     ],
     recipientRows: [
       { key: "Shielded Credit", value: "100.00 tUSD8 Note", mono: true },
       { key: "Owner Key", value: "Poseidon1(spendingKey) Matched" },
-      { key: "Commitment Check", value: "Poseidon4(note) == NewCommitment" },
-      { key: "Leaf Index", value: "0 (Synchronized via eth_getLogs)" },
-      { key: "Local Cache", value: "Encrypted in IndexedDB (backupEncKey)" },
+      { key: "Commitment Check", value: "Poseidon4(note) == onChainCommitment" },
+      { key: "Leaf Index", value: "Synced via NewCommitment + eth_getLogs" },
+      { key: "Local Vault", value: "ownerPubKey IndexedDB (AES-256-GCM)" },
       { key: "Recovery", value: "Re-derivable via EIP-191 Signature" },
     ],
     stageLabels: [
-      "1. Groth16 Proof (Web Worker)",
-      "2. Pre-Check & MetaMask tQDAY",
-      "3. Custody & NewCommitment Event",
+      "1. Approve & Pre-Check",
+      "2. Groth16 Proof (Web Worker)",
+      "3. Transact & Vault Sync",
     ],
     completeMessage:
       "100.00 tUSD8 shielded into ShieldedPool with zero protocol fee and uniform 384-byte event ciphertexts.",
@@ -61,47 +64,47 @@ const FLOW_CONFIG: Record<ShieldedFlow, FlowConfig> = {
     id: "transfer",
     label: "Private Transfer",
     summary:
-      "Send tUSD8 inside the pool to any zc1... address or stateless /pay link using a browser Groth16 proof, uniform 384-byte event notes, and optional Ed25519 sender signature.",
+      "Send shielded tUSD8 to any zc1… address or stateless /pay link using a browser Groth16 proof, dual-wrapped 384-byte X25519 ciphertexts, and optional Ed25519 sender signature.",
     flowLabel: "zc1…alice -> zc1…bob",
     amountLabel: "50.00 tUSD8",
     publicRows: [
-      { key: "Gas Payer", value: "MetaMask EOA (tQDAY Gas)" },
+      { key: "Gas Payer", value: "Connected Wallet EOA (tQDAY Gas)" },
       { key: "Shielded Recipient", value: "Hidden (X25519 Encrypted)", shielded: true },
-      { key: "Shielded Amount", value: "Hidden inside Poseidon C", shielded: true },
+      { key: "Shielded Amount", value: "Hidden inside Poseidon4 C", shielded: true },
       { key: "Protocol Fee", value: "0.00 tUSD8", mono: true },
-      { key: "Proof", value: "Groth16 BN254 (9 Public Signals)" },
-      { key: "Event Payload", value: "2 x 384-byte padded ciphertexts" },
+      { key: "Proof", value: "Groth16 BN254 (26,233 Constraints)" },
+      { key: "Event Payload", value: "2 x 384-byte uniform ciphertexts" },
     ],
     recipientRows: [
-      { key: "Recipient", value: "Bob (zc1q… Decrypted via X25519)", mono: true },
+      { key: "Recipient", value: "Bob (Decrypted via X25519 + HKDF)", mono: true },
       { key: "Amount", value: "50.00 tUSD8 (+50.00 Change)", mono: true },
       { key: "Commitment Check", value: "Poseidon4(note) == onChainCommitment" },
       { key: "Sender Attribution", value: "Verified Sender: Alice (Ed25519)" },
-      { key: "Outgoing History", value: "Recoverable via viewingKey" },
-      { key: "Receipt Export", value: "Verifiable against eth_getLogs" },
+      { key: "Outgoing History", value: "Dual-Wrapped via viewingKey" },
+      { key: "Receipt Export", value: "Verifiable /verify Payment Receipt" },
     ],
     stageLabels: [
-      "1. Groth16 Proof + Pre-Check",
-      "2. Direct MetaMask Submission",
-      "3. eth_getLogs & Ed25519 Verify",
+      "1. Encrypt 384B & Pre-Check",
+      "2. Groth16 Proof (Web Worker)",
+      "3. Direct Wallet Tx & Sync",
     ],
     completeMessage:
       "Private transfer settled on QDay Aevum with zero backend servers and cryptographic sender verification.",
   },
   unshield: {
     id: "unshield",
-    label: "Unshield",
+    label: "Withdraw",
     summary:
-      "Withdraw shielded tUSD8 back to any 0x... address without linking the withdrawal to prior shielded transfers or input notes. Always open even if deposits pause.",
+      "Withdraw shielded tUSD8 to any 0x… address via SafeERC20 without linking the withdrawal to prior shielded inputs. Unshields remain permanently open even when deposits are paused.",
     flowLabel: "ShieldedPool -> 0x…fresh",
     amountLabel: "50.00 tUSD8",
     publicRows: [
       { key: "Public Outflow", value: "50.00 tUSD8 to 0x…fresh", mono: true },
       { key: "Protocol Fee", value: "0.00 tUSD8", mono: true },
       { key: "Source Input Note", value: "Unlinkable (Zero-Knowledge)", shielded: true },
-      { key: "Nullifier", value: "nullifierSpent[nf] = true", mono: true },
+      { key: "Nullifier", value: "Poseidon3(C, leafIndex, spendingKey)", mono: true },
       { key: "Dummy Outputs", value: "2 x 384-byte indistinguishable blobs" },
-      { key: "Pause Safety", value: "Never blocked by Pausable()" },
+      { key: "Pause Safety", value: "Exempt from Pausable() Block" },
     ],
     recipientRows: [
       { key: "Destination Wallet", value: "0x…fresh (Exact +50.00 tUSD8)", mono: true },
@@ -109,12 +112,12 @@ const FLOW_CONFIG: Record<ShieldedFlow, FlowConfig> = {
       { key: "ExtData Binding", value: "extDataHashSquare Checked in ZK" },
       { key: "Root Verification", value: "Checked in 512-Root Ring Buffer" },
       { key: "Explorer Proof", value: "Confirmed via BN254 ecPairing" },
-      { key: "Local Balance", value: "Updated in IndexedDB Cache" },
+      { key: "Local Vault", value: "Updated in IndexedDB Cache" },
     ],
     stageLabels: [
-      "1. Merkle Path & Groth16 Proof",
-      "2. Nullifier & ExtData Check",
-      "3. Exact SafeERC20 Settlement",
+      "1. Select Notes & Pre-Check",
+      "2. Groth16 Proof (Web Worker)",
+      "3. SafeERC20 Settlement & Sync",
     ],
     completeMessage:
       "50.00 tUSD8 unshielded to public wallet with zero fee deduction and full UTXO unlinkability.",
@@ -122,6 +125,9 @@ const FLOW_CONFIG: Record<ShieldedFlow, FlowConfig> = {
 };
 
 export function InteractiveWalkthrough() {
+  const mounted = useMounted();
+  const { address, isConnected } = useConnection();
+  const walletConnected = mounted && isConnected && Boolean(address);
   const [flow, setFlow] = useState<ShieldedFlow>("transfer");
   const [perspective, setPerspective] = useState<LedgerPerspective>("public");
   const [simStep, setSimStep] = useState<SimStep>(0);
@@ -242,7 +248,7 @@ export function InteractiveWalkthrough() {
               {activeFlow.summary}
             </p>
 
-            <div className="mt-6 flex items-center gap-3">
+            <div className="mt-6 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={handleSimulate}
@@ -255,6 +261,14 @@ export function InteractiveWalkthrough() {
                     ? "Reset Simulation"
                     : "Simulate Flow"}
               </button>
+              {walletConnected ? (
+                <Link
+                  href="/send"
+                  className="inline-flex h-11 items-center justify-center rounded-[10px] border border-[var(--border-strong)] px-5 text-[14px] font-medium text-[var(--fg)] transition-colors hover:bg-[var(--bg-subtle)]"
+                >
+                  Open in Wallet
+                </Link>
+              ) : null}
             </div>
           </div>
 

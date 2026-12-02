@@ -147,7 +147,7 @@ export function DashboardView() {
           href="/send"
           className="inline-flex h-10 items-center justify-center rounded-[8px] bg-[var(--cta-bg)] px-5 text-[14px] font-medium text-[var(--cta-fg)] transition-opacity duration-150 hover:opacity-90"
         >
-          Shield / Send / Unshield
+          Deposit / Send / Withdraw
         </Link>
         <Link
           href="/receive"

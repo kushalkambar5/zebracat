@@ -1,4 +1,5 @@
 import { ArchitectureSection } from "@/components/architecture-section";
+import { FeaturesSection } from "@/components/features-section";
 import { FlowsSection } from "@/components/flows-section";
 import { Footer } from "@/components/footer";
 import { HeroSection } from "@/components/hero-section";
@@ -15,6 +16,7 @@ export default function Home() {
         <FlowsSection />
         <InteractiveWalkthrough />
         <ArchitectureSection />
+        <FeaturesSection />
         <NetworkSection />
       </main>
       <Footer />
