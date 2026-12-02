@@ -493,6 +493,138 @@ e:\Codes\Zebracat\
 - **Day 8 (Dec 9):** Wire Private Flows (`/send` Shield with `tUSD8.approve()`, Private Transfer, Merge Notes, Unshield with 0% fee & sender pre-submission check), Shielded Activity ledger (`/activity` with **Verified Sender** badges), and `/verify` (MetaMask EIP-191 wipe & recovery demo, JSON backup, Read-Only Viewing Bundle export, `eth_getLogs` Payment Receipt verifier). Run full manual QA on Chain `44005`.
 - **Day 9 (Dec 10 – morning Dec 11):** Write turnkey `README.md` (2-layer architecture diagrams, deployed Aevum addresses, setup instructions, security model & honest limitations), record 3–5 min public demo video (no login required), audit git history for any `.env`/keys, and **submit early on DoraHacks well before Dec 11, 08:00 UTC**.
 
+### Phase-by-Phase Implementation Breakdown (Phases 0–8)
+
+#### Overview Map
+
+| Phase | Name | Milestone | Target Day | Primary Workspace |
+| :--- | :--- | :--- | :--- | :--- |
+| **Phase 0** | Testnet Probes, Funding & Poseidon Parity Lock | Milestone 1 | Day 1 (Dec 2) | `circuits/`, `contracts/`, `.env.example` |
+| **Phase 1** | Zero-Fee Join-Split Circuit & Groth16 Artifacts | Milestone 1 | Day 2 (Dec 3) | `circuits/`, `web/public/zk/` |
+| **Phase 2** | `ShieldedPool.sol`, Tests & Live Aevum Deploy | Milestone 1 | Day 3 (Dec 4) | `contracts/` |
+| **Phase 3** | Client Keys, `zc1...` Addressing & Note Crypto | Milestone 2 | Day 4 (Dec 5) | `web/lib/keys.ts`, `web/lib/crypto.ts` |
+| **Phase 4** | Merkle Tree, `eth_getLogs` Sync, Prover & Vault | Milestone 2 | Day 5 (Dec 6) | `web/lib/` |
+| **Phase 5** | Headless Live E2E Checkpoint on Chain `44005` | Milestone 2 | Day 6 (Dec 7) | `web/lib/` ↔ live Aevum |
+| **Phase 6** | Landing v3 Update, `/app`, `/receive` & `/pay` | Milestone 3 | Day 7 (Dec 8) | `web/app/`, `web/components/` |
+| **Phase 7** | `/send`, `/activity`, `/verify` & Full Browser QA | Milestone 3 | Day 8 (Dec 9) | `web/app/`, `web/components/` |
+| **Phase 8** | Docs, Security Audit, Demo Video & Submission | Milestone 3 | Day 9 (Dec 10–11) | `README.md`, DoraHacks |
+
+#### Phase 0 — Testnet Probes, Funding & Poseidon Parity Lock
+**Goal:** Eliminate RPC, toolchain, and cross-language hash-mismatch risks before writing any circuit or contract logic.
+
+- **Tasks:**
+  1. Fund deployer + two test accounts (Alice & Bob) on QDay Aevum (`44005`) with `tQDAY` and `tUSD8` (`0x456569838f1d43009A91ebA4263147Afd7233483`) via the faucet.
+  2. Probe `https://rpc-test.qday.info` for browser **CORS** headers and maximum `eth_getLogs` block range (decides whether stateless `web/app/api/rpc/route.ts` is needed in Phase 4).
+  3. Initialize `circuits/` (`package.json`, `snarkjs`, `circomlib`, `circomlibjs`, `poseidon-lite`) and `contracts/` (`package.json`, `hardhat.config.ts` for Chain `44005`, `@nomicfoundation/hardhat-toolbox-viem`, `@openzeppelin/contracts`, `poseidon-solidity`), plus root `.env.example`.
+  4. Write `circuits/scripts/poseidon_vectors.ts` and `contracts/test/PoseidonParity.test.ts` locking identical field outputs across **Circom (`circomlib`) ↔ `circomlibjs` ↔ `poseidon-lite` ↔ Solidity `PoseidonT3`** for `Poseidon1`, `Poseidon2`, `Poseidon3`, `Poseidon4`, and `ZERO_VALUE = keccak256("zebracat") % SNARK_SCALAR_FIELD`.
+- **Exit Gate:** Wallets funded, RPC CORS & `eth_getLogs` block window documented, and `PoseidonParity.test.ts` passes with 100% equality across all 4 stacks.
+
+#### Phase 1 — Zero-Fee Join-Split Circuit & Groth16 Artifacts
+**Goal:** Build, test, and compile the unified 2-in-2-out circuit and export the Solidity verifier + browser proving keys.
+
+- **Tasks:**
+  1. Implement `circuits/transact.circom` (`DEPTH = 20`, 9 locked public signals: `root`, `publicInflow`, `publicOutflow`, `assetId`, `extDataHash`, `inputNullifiers[2]`, `outputCommitments[2]`):
+     - `Num2Bits(64)` range checks on inflows, outflows, and note amounts; `publicInflow * publicOutflow === 0`.
+     - Zero-fee conservation: `inAmount[0] + inAmount[1] + publicInflow === outAmount[0] + outAmount[1] + publicOutflow`.
+     - Disabled input slot semantics (`IsZero` + `ForceEqualIfEnabled` on Merkle root) with collision-free dummy nullifiers (`Poseidon3(inCommitment, inPathIndices, inSpendingKey)`).
+     - `Poseidon1` owner pubkey, `Poseidon4` input/output commitments, `MerkleTreeChecker(20)`, and `extDataHashSquare <== extDataHash * extDataHash`.
+  2. Write cross-platform `circuits/scripts/build_circuits.ts` (Windows-friendly): compile circuit, verify constraint count (~14k–16k, fitting `pot15_final.ptau`), run Phase 2 Groth16 setup + testnet beacon, export `contracts/src/Groth16Verifier.sol`, and copy `transact.wasm` + `transact_final.zkey` to `web/public/zk/`.
+  3. Write `circuits/scripts/test_circuits.ts` covering Shield, Private Transfer, Unshield, conservation mismatch fail, `assetId` mismatch fail, simultaneous inflow+outflow fail, 64-bit overflow fail, `extDataHash` tamper fail, and repeated dummy-input nullifier uniqueness.
+- **Exit Gate:** `circuits/` `npm test` passes every positive & negative test; `Groth16Verifier.sol` and `web/public/zk/{transact.wasm, transact_final.zkey}` are generated.
+
+#### Phase 2 — `ShieldedPool.sol`, Hardhat Suite & Live Aevum Deployment
+**Goal:** Implement the 2-contract on-chain protocol, prove every invariant in Hardhat, and execute a live `tUSD8` smoke test on QDay Aevum (`44005`).
+
+- **Tasks:**
+  1. Implement `contracts/src/ShieldedPool.sol` (`ReentrancyGuard`, `Pausable`, `Ownable`, `SafeERC20`, `PoseidonT3` only so bytecode stays under EIP-170's 24 KB limit):
+     - 20-level incremental Poseidon Merkle tree (`ZERO_VALUE`, `zeros[20]`, `filledSubtrees[20]`, constructor seeding empty root at `roots[0]`, 512-root ring buffer pushing 1 root per `transact()`, `isKnownRoot(0) == false`).
+     - `mapping(bytes32 => bool) public nullifierSpent`, field & `uint64` bounds, `extData.submitter == msg.sender`, `deadline`, `encryptedNotesHash` verification, `expectedExtDataHash`, and 9-signal `Groth16Verifier` check.
+     - `Pausable` blocking Shield/Transfer (`publicOutflow == 0`) while keeping **Unshield (`publicOutflow > 0`) permanently unblocked**.
+     - Zero-fee `tUSD8` settlement and `NewCommitment` (with `bytes encryptedNote`), `NewNullifier`, and `Transact` events.
+  2. Write `contracts/test/ShieldedPool.test.ts`: empty-tree root parity, Shield/Transfer/Unshield with real Groth16 proofs, `isKnownRoot(0) == false`, `encryptedNotesHash` & `extData` malleability reverts, double-spend revert, repeated dummy-input txs, 512-root wrap-around & stale-root revert, `Pausable` behavior, and gas report.
+  3. Write `contracts/scripts/deploy.ts` and deploy `Groth16Verifier.sol` + `ShieldedPool.sol` to Chain `44005`; record deployed addresses and `SHIELDED_POOL_DEPLOY_BLOCK`.
+  4. Write and run `contracts/scripts/smoke_testnet.ts` executing live `tUSD8.approve()` → Shield → Private Transfer → Unshield on Aevum Testnet.
+- **Exit Gate:** `npx hardhat test` passes 100%, contract size < 24 KB, and `smoke_testnet.ts` settles real `tUSD8` with confirmed Explorer tx hashes on `explorer-test.qday.info`.
+
+#### Phase 3 — Client Cryptography, Deterministic Keys & Shielded Identity
+**Goal:** Build the browser key-derivation, `zc1...` address encoding, padded note encryption, sender authentication, Viewing Bundle, and receipt modules.
+
+- **Tasks:**
+  1. Install crypto/client packages in `web/package.json`: `snarkjs`, `poseidon-lite`, `@scure/base`, `qrcode.react`, `idb`, `@noble/curves`, `@noble/hashes` (plus a unit test runner like `vitest`).
+  2. Implement `web/lib/keys.ts`:
+     - Fixed EIP-191 recovery message → `HKDF-SHA256` subkey tree (`spendingKey` via 64B mod `SNARK_SCALAR_FIELD` + `ownerPubKey = Poseidon1(spendingKey)`, `viewingKey`, clamped X25519 `encPrivKey/PubKey`, Ed25519 `authPrivKey/PubKey`, `backupEncKey`).
+     - Extended Bech32m `zc1...` encode/decode (`@scure/base`, `limit = 256`, 97-byte payload) + `identityCommitment = Poseidon3(...)` fingerprint.
+  3. Implement `web/lib/crypto.ts`:
+     - Dual-wrapped `X25519 ECDH + HKDF-SHA256 + AES-256-GCM` note encryption (recipient wrap + sender `viewingKey` outgoing wrap) with **uniform 384-byte padding** for both real and 0-amount dummy outputs.
+     - Ed25519 `senderSig` sign/verify bound to `(chainId, shieldedPoolAddress, C, amount, assetId, recipientOwnerPubKey, SHA256(memo))`.
+     - Read-only Viewing Bundle (`{ ownerPubKey, encPrivKey, viewingKey }`) and Verifiable Payment Receipt serialization/verification helpers.
+- **Exit Gate:** Unit tests pass for deterministic EIP-191 key regeneration, `zc1...` round-trip, uniform 384-byte real & dummy ciphertexts, valid vs. tampered `senderSig`, and Viewing Bundle read-only decryption.
+
+#### Phase 4 — Local Merkle Tree, `eth_getLogs` Sync, Prover Worker & Encrypted Vault
+**Goal:** Complete the zero-indexer browser engine so the app can sync events, select notes, prove off-thread, and persist encrypted state locally.
+
+- **Tasks:**
+  1. Update `web/lib/wagmi.ts` with deployed `SHIELDED_POOL_ADDRESS`, `SHIELDED_POOL_DEPLOY_BLOCK`, and ABIs (`ShieldedPool` + `ERC20`). Add stateless `web/app/api/rpc/route.ts` **only if** Phase 0 CORS probe requires it.
+  2. Implement `web/lib/merkle.ts`: 20-level Poseidon tree (`poseidon-lite`, shared `ZERO_VALUE`, 1-root-per-tx updates, authentication path generation).
+  3. Implement `web/lib/sync.ts`: chunked `eth_getLogs` scanner with 10-block reorg rewind & automatic range-halving, trial decryption (recipient `encPrivKey` + sender `viewingKey`), strict `Poseidon4(note) === onChainCommitment` validation (rejecting malformed notes), `senderSig` verification, nullifier reconciliation, and `localRoot === getLastRoot()` check.
+  4. Implement `web/lib/notes.ts`: 2-in-2-out coin selection (single note → 2 notes → 1-click **Merge Notes** 2-to-1 self-transfer builder).
+  5. Implement `web/lib/zk.worker.ts` & `web/lib/zk.ts`: off-thread `snarkjs.groth16.fullProve`, fresh CSPRNG dummy credentials for disabled inputs, and **mandatory sender pre-submission self-verification** (recipient decrypt + sender outgoing decrypt + `Poseidon4` match + `senderSig` + 384B length + `encryptedNotesHash`).
+  6. Implement `web/lib/vault.ts`: `ownerPubKey`-namespaced AES-256-GCM IndexedDB store (with shared public Merkle leaves keyed by `(chainId, poolAddress)`), instant key wipe & namespace switch on MetaMask `accountsChanged`, plus encrypted JSON backup export/import.
+- **Exit Gate:** Unit tests pass for coin selection / Merge Notes, malformed-note rejection, `ownerPubKey` IndexedDB isolation, and Web Worker bundling succeeds cleanly under `npm run build` (Next.js 16 Turbopack).
+
+#### Phase 5 — Headless Live E2E Checkpoint on QDay Aevum
+**Goal:** Validate the complete client engine against live `ShieldedPool.sol` on Chain `44005` *before* building the UI on top.
+
+- **Tasks:**
+  1. Execute a full 2-party flow (Alice & Bob) using the Phase 3–4 client modules against live Aevum Testnet:
+     - Alice derives `zc1...` via EIP-191 → approves & Shields `tUSD8` (`0` protocol fee).
+     - Alice sends a Private Transfer to Bob's `zc1...` with Ed25519 `senderSig` (passing sender pre-submission verification).
+     - Bob syncs via `eth_getLogs` → asserts `Poseidon4(note) === onChainCommitment` → validates Alice's `senderSig` → asserts `localRoot === getLastRoot()`.
+     - Wipe Bob's IndexedDB → re-derive identical `zc1...` via EIP-191 → rescan from `eth_getLogs` → confirm balance & history match 100%.
+     - Bob Unshields `tUSD8` to a fresh `0x...` address.
+  2. Resolve any live RPC chunking, gas-estimation, or serialization edge cases immediately.
+- **Exit Gate:** All 5 live flows complete without errors on Chain `44005`.
+
+#### Phase 6 — Landing Page v3 Update & Core App Surfaces (`/`, `/app`, `/receive`, `/pay`)
+**Goal:** Align the existing landing page with v3 and ship wallet onboarding, dashboard, shielded QR receive, and stateless payment link checkout.
+
+- **Tasks:**
+  1. Review `web/AGENTS.md`, `web/public/inspirations/`, and `supercut-design-system` before UI work.
+  2. Update existing landing page components in `web/components/` (`hero-section.tsx`, `architecture-section.tsx`, `interactive-walkthrough.tsx`, `network-section.tsx`, `footer.tsx`; replace/remove `modes-section.tsx` to focus strictly on **Shield**, **Private Transfer**, and **Unshield** with zero backend servers & `0` fee) and wire primary **"Launch App"** CTA → `/app`.
+  3. Update `web/components/navbar.tsx` with app navigation (`/app`, `/send`, `/receive`, `/activity`, `/verify`), Light/Dark toggle, wallet state, and one-click QDay Aevum (`44005`) network switch.
+  4. Build `/app` (Wallet Dashboard): Shielded `tUSD8` balance alongside wallet `tUSD8` & `tQDAY`, Faucet quick-link, 1-click MetaMask EIP-191 Shielded Identity unlock/recovery, live `eth_getLogs` sync progress indicator, and recent activity.
+  5. Build `/receive`: Shielded `zc1...` QR (`qrcode.react`), copyable address, Identity Fingerprint, and stateless `/pay?shielded=zc1...&amount=...&memo=...` link generator.
+  6. Build `/pay`: Parses `shielded`, `amount`, and `memo` params, validates `zc1...`, and routes directly into Private Transfer settlement.
+- **Exit Gate:** Responsive Light & Dark UI works across `/`, `/app`, `/receive`, and `/pay`; `npm run lint` and `npm run build` pass with zero errors.
+
+#### Phase 7 — Private Payment Flows, Activity Ledger & Verification Suite (`/send`, `/activity`, `/verify`)
+**Goal:** Complete all transactional, history, recovery, audit, and receipt-verification UIs and run full manual QA on live Aevum Testnet.
+
+- **Tasks:**
+  1. Build `/send`:
+     - **Shield** (Wallet → Pool, checking `tUSD8.allowance()` and prompting `tUSD8.approve()` when needed).
+     - **Private Transfer** (Pool → Pool to `zc1...`, optional memo & Verified Sender signature, top-2-note limit indicator + 1-click **Merge Notes** consolidation when needed).
+     - **Unshield** (Pool → any `0x...` address).
+     - Displays `0` Zebracat fee, Web Worker proof progress, mandatory sender pre-submission check, MetaMask submission, and Aevum Explorer link.
+  2. Build `/activity`: Locally decrypted Shielded incoming/outgoing notes plus Shield/Unshield activity with **Verified Sender (`zc1...`)** / **Anonymous** / **Tampered Attribution** badges, memos, spendable/spent state, and 1-click Payment Receipt export.
+  3. Build `/verify`:
+     - **Zero-Server MetaMask Recovery** (wipe IndexedDB → EIP-191 sign → `eth_getLogs` rescan).
+     - **Encrypted JSON Backup** export/import fallback.
+     - **Read-Only Viewing Bundle** export & read-only decrypt view (`{ ownerPubKey, encPrivKey, viewingKey }`).
+     - **Payment Receipt Verifier** (queries `NewCommitment` via `eth_getLogs` filtered by indexed `commitment` + verifies `Poseidon4` + `Ed25519` `senderSig`).
+  4. Run full 2-account MetaMask QA on Chain `44005` (including `accountsChanged` namespace switching and mobile viewport checks).
+- **Exit Gate:** Every automated & manual item in `plan.md` Section 10.1 passes in the browser on Chain `44005`; `npm run lint` and `npm run build` pass cleanly.
+
+#### Phase 8 — Documentation, Security Audit, Demo Video & DoraHacks Submission
+**Goal:** Finalize public documentation, audit git history, record the demo, and submit early before **Dec 11, 2026 — 08:00 UTC (13:30 IST)**.
+
+- **Tasks:**
+  1. Write turnkey `README.md`: 2-layer architecture diagrams, deployed Aevum addresses (`Groth16Verifier`, `ShieldedPool`, `tUSD8`), setup & test instructions, circuit/key specs, honest limitations (Section 11.1), mainnet roadmap (Section 11.2), and open-source attributions (`NOTICE` / licenses).
+  2. Audit working tree and git commit history for any `.env`, private keys, or secrets; confirm public GitHub repo opens cleanly in a logged-out browser.
+  3. Record the 3–5 minute public demo video following the 4-minute script in Section 10.2 (no login required to watch).
+  4. Complete all items in the Section 12 Pre-Submission Checklist and submit early on DoraHacks.
+- **Exit Gate:** Public repo, live Aevum deployment, public demo video, and DoraHacks submission verified ahead of deadline.
+
 ---
 
 ## 10. Testing, Verification & 4-Minute Demo Day Script
