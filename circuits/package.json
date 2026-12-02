@@ -5,7 +5,10 @@
   "type": "module",
   "scripts": {
     "ensure:circom": "tsx scripts/ensure_circom.ts",
-    "vectors": "tsx scripts/poseidon_vectors.ts"
+    "vectors": "tsx scripts/poseidon_vectors.ts",
+    "build": "tsx scripts/build_circuits.ts",
+    "test": "tsx scripts/test_circuits.ts",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "circomlib": "^2.0.5",
