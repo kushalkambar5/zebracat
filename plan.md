@@ -1,29 +1,25 @@
-# Zebracat — Full Project & Hackathon Execution Plan
+# Zebracat — Full Project & Hackathon Execution Plan (v3 — Zero Off-Chain Infrastructure)
 
 **Tagline:** *Your private payment partner.*  
 **Event:** Aevum Builder Challenge #1 — Stablecoin Payments Hackathon on QDay ([qday.io/builder-challenge](https://qday.io/builder-challenge) · [DoraHacks](https://dorahacks.io/hackathon/qday/detail))  
 **Target Network:** QDay Aevum Testnet (Chain ID `44005`)  
-**Repository Root:** `e:\Codes\Zebracat`
+**Repository Root:** `e:\Codes\Zebracat`  
+**Architecture Mode:** Pure Client + On-Chain Smart Contracts — **Zero Backend Servers**
 
 ---
 
 ## 1. Project Overview & Hackathon Alignment
 
 ### 1.1 Vision & Core Concept
-**Zebracat** is a dual-mode `tUSD8` stablecoin payment application built on **QDay Aevum Testnet**. It unifies everyday consumer/merchant payments with compliant, zero-knowledge shielded payments adapted from the **Nimbus Privacy** (`nimbusprivacy.xyz`) architecture natively onto EVM:
+**Zebracat** is a **private-only `tUSD8` stablecoin payment application** built on **QDay Aevum Testnet**, powered by a **zero-infrastructure Groth16 shielded pool** adapted from **Nimbus Privacy** (`nimbusprivacy.xyz`) natively onto EVM—eliminating all off-chain Guardians, Indexer, Relayer, Screener, Fee Enclave, and Data Endorser servers:
 
-1. **Normal `tUSD8` Payments:**
-   - Connect MetaMask or any EIP-3085 EVM wallet (with one-click Add/Switch QDay Aevum Testnet).
-   - View live `tUSD8` and `tQDAY` balances.
-   - Send `tUSD8` directly to wallet addresses or registered `@handles` (with Confirmation of Payee).
-   - Receive payments via QR code.
-   - Generate payment requests and shareable payment links (`/pay?to=...&amount=...&mode=normal|private&memo=...`).
-   - View unified transaction history with Aevum Explorer links.
-2. **Compliant Private `tUSD8` Payments (Nimbus Privacy Architecture on EVM):**
-   - **Shield (Deposit):** Move public `tUSD8` into the on-chain `ShieldedPool` as an encrypted UTXO note commitment.
-   - **Private Transfer:** Send `tUSD8` privately inside the pool using client-side **Groth16** ZK proofs, gasless **Relayer** submission, and **6-of-6 parallel off-chain attestation** (3 Guardians + Screener + Fee Enclave + Data Endorser).
-   - **Unshield (Withdraw):** Exit shielded `tUSD8` back to any public QDay address without linking sender and recipient on-chain.
-   - **Selective Disclosure & Compliance Controls:** Guardians hold Shamir shares of viewing keys for authorized audit reconstruction, while the Screener enforces sanctions/blocklist and spend-cap guardrails.
+- **Wallet & Network Setup:** Connect MetaMask or any EIP-3085 EVM wallet (with one-click Add/Switch QDay Aevum Testnet) to view live **Shielded `tUSD8`** balance alongside wallet `tUSD8` (available to shield) and `tQDAY` (gas).
+- **Shield (Deposit):** Move wallet `tUSD8` into `ShieldedPool.sol` as a Poseidon UTXO note commitment, paying `tQDAY` gas directly via MetaMask with **0 protocol fee**.
+- **Private Transfer:** Send `tUSD8` privately inside the pool using client-side **Groth16** ZK proofs submitted directly through MetaMask (`tQDAY` gas, **0% fee deduction** from the shielded balance).
+- **Unshield (Withdraw):** Exit shielded `tUSD8` back to any `0x...` address without linking input notes or shielded amounts on-chain.
+- **Deterministic EIP-191 Shielded Identity (`zc1...`) & Stateless Payment Links:** Re-derived deterministically in the browser from a single MetaMask signature over a fixed recovery message + `HKDF-SHA256`, sharing compact `zc1...` addresses via QR code or stateless `/pay?shielded=zc1...&amount=...&memo=...` links.
+- **Direct On-Chain Note Availability (`eth_getLogs` + IndexedDB):** Encrypted note ciphertexts are emitted directly inside `ShieldedPool.sol` transaction events and scanned directly by the recipient's browser via `eth_getLogs`, reconstructed into a local Poseidon Merkle tree, and cached in **IndexedDB**.
+- **Authenticated Sender Verification & Read-Only Viewing Bundle:** Senders sign each encrypted note commitment inside the ciphertext (`Ed25519` bound to commitment `C`), allowing receivers to cryptographically verify *which specific sender* paid them, while dual-wrapped encryption enables full outgoing recovery, a read-only **Viewing Bundle** export, and standalone **Payment Receipt** verification.
 
 ### 1.2 Hackathon Deadlines & Prize Structure (2026)
 | Milestone | UTC | HKT | IST |
@@ -37,7 +33,7 @@
 - **Demo Day Requirement:** Top 5 finalists present a **3–5 minute live demo** on a video call (at least one team member must attend live; pre-recorded video cannot replace attendance).
 
 ### 1.3 Verified Live QDay Aevum Testnet Configuration
-Verified directly against QDay documentation and live RPC probes (`eth_chainId`, `eth_getCode`, and `eth_call` on precompiles):
+Verified directly against QDay documentation and live RPC probes (`eth_chainId`, `eth_getCode`, and live `eth_call` against all three BN254 precompiles):
 
 | Parameter | Verified Value |
 | :--- | :--- |
@@ -51,303 +47,380 @@ Verified directly against QDay documentation and live RPC probes (`eth_chainId`,
 | **QDay Faucet Contract** | `0xE5074CBbd046AFb491EB8692abD6cF7ECCC6dEE5` |
 | **Web Faucet** | `https://faucet.qday.info/en` (5 `tQDAY` / 24h + `tUSD8`) |
 | **Discord Faucet** | `/faucet <address>` in `#faucet` (1 `tQDAY` + 5 `tUSD8`) |
-| **BN254 Precompiles** | `ecAdd` (`0x06`) and `ecPairing` (`0x08`) **verified live** on Aevum RPC — native Groth16 verification works on-chain |
+| **BN254 Precompiles** | **`ecAdd` (`0x06`), `ecMul` (`0x07`), and `ecPairing` (`0x08`) all verified live** on Aevum RPC — native on-chain Groth16 verification works |
 
 ### 1.4 Judging Criteria Alignment (100 Points)
 | Criterion | Weight | How Zebracat Scores Full Marks |
 | :--- | :--- | :--- |
-| **Innovation & Originality** | **20 pts** | First EVM adaptation of Nimbus Privacy's 6-attester compliant shielded pool, pairing normal UX (QR/links) with Groth16 privacy + Shamir viewing-key compliance. |
-| **User Experience & Presentation** | **15 pts** | Clean dual-mode wallet UI (Light & Dark modes), one-click Aevum network setup, QR/shareable `/pay` links, plain-language errors, and a live 6-attester progress tracker. |
-| **Technical Quality & Platform Integration** | **15 pts** | Production-grade Circom 2 Groth16 circuits, Poseidon incremental Merkle tree (512-root ring buffer), EIP-712 6/6 attestation, gasless Relayer with pre-flight simulation, `UserRegistry` Confirmation of Payee, resilient retry/idempotency handling. |
-| **Real-World Utility & Market Potential** | **15 pts** | Solves business/payroll/merchant privacy leaks on public blockchains while remaining compliant for regulated stablecoin adoption; clear path to QDay mainnet & ERC-4337 Paymaster. |
-| **Safety, Trust & Controls** | **15 pts** | Unanimous 6-of-6 attester quorum, Screener blocklist & configurable spend-cap enforcement, Data Endorser availability guarantee (archives notes before signing), Shamir viewing-key selective disclosure, and client-side key/session revocation. |
-| **Clear, Well-Structured Demo** | **10 pts** | Reproducible end-to-end Aevum Testnet walkthrough covering Normal payment, Shield, Relayed Private Transfer with Explorer tx hashes, Screener rejection edge case, Viewing Key audit, and Unshield. |
-| **Comprehensive Documentation** | **10 pts** | Turnkey `README.md` with architecture diagrams, deployed contract addresses, env specs, Docker single-command launch, API docs, known limitations, and mainnet roadmap. |
+| **Innovation & Originality** | **20 pts** | Pure zero-infrastructure EVM adaptation of Nimbus Privacy: delivers focused private stablecoin payments with Groth16 privacy, stateless shielded QR/link UX (`zc1...`), deterministic EIP-191 identity recovery, and unforgeable sender-authenticated notes without any backend servers. |
+| **User Experience & Presentation** | **15 pts** | Clean private-first wallet UI (Light & Dark modes), one-click Aevum network setup, 1-click MetaMask shielded unlock/recovery, shielded QR & stateless `/pay?shielded=zc1...` links, plain-language errors, and zero protocol fees. |
+| **Technical Quality & Platform Integration** | **15 pts** | Exact zero-fee in-circuit conservation, cross-language verified Poseidon vectors, 512-root ring buffer, `nullifierSpent` mapping, chunked reorg-safe browser `eth_getLogs` sync, local Merkle reconstruction, and IndexedDB caching. |
+| **Real-World Utility & Market Potential** | **15 pts** | Solves payroll, vendor invoice, and treasury privacy leaks with zero centralized server dependencies or single points of failure, plus sender-verified payment receipts and a clear path to QDay ERC-4337 Paymasters. |
+| **Safety, Trust & Controls** | **15 pts** | Zero third-party custody or archive servers, mandatory sender pre-submission & recipient `Poseidon4(note) == onChainCommitment` validation, Ed25519 sender signature verification bound to commitment `C`, `Pausable` deposits/transfers that never block Unshield, and a read-only Viewing Bundle. |
+| **Clear, Well-Structured Demo** | **10 pts** | Reproducible Aevum Testnet walkthrough: 1-click EIP-191 shielded unlock, Shield, Private Transfer via `/pay?shielded=zc1...` link with Explorer tx hash, receiver `eth_getLogs` sync + Verified Sender badge + Payment Receipt check, browser wipe + instant EIP-191 recovery, and Unshield. |
+| **Comprehensive Documentation** | **10 pts** | Turnkey `README.md` with 2-layer architecture diagrams, deployed contract addresses, circuit & key derivation specs, honest limitations (gas-payer visibility, RPC scan scaling), and mainnet roadmap. |
 
 ---
 
-## 2. Nimbus Privacy (Solana) → Zebracat (QDay Aevum EVM) Architectural Translation
+## 2. Nimbus Privacy (Solana) → Zebracat (QDay Aevum EVM) Minimal Translation
 
-Several components in Nimbus Privacy exist specifically to work around Solana's account-size limits, rent rules, and lack of cheap general-purpose mapping storage. Translating them natively to QDay Aevum (EVM) preserves **every security, privacy, and compliance guarantee** while making the system buildable, auditable, and gas-efficient within the hackathon window.
-
-| Component | Nimbus Privacy (Solana) | Zebracat (QDay Aevum EVM) | Engineering Rationale |
+| Component | Nimbus Privacy (Solana) | Zebracat (QDay Aevum EVM — v3) | Engineering Rationale |
 | :--- | :--- | :--- | :--- |
-| **Nullifier Tracking** | Nullifier staging buffer + **Forester** service submitting batch-append ZK proofs into a persistent nullifier Merkle tree | `mapping(bytes32 => bool) public nullifiers` inside `ShieldedPool.sol` | EVM provides native $O(1)$ key-value storage. Eliminates an entire off-chain Forester service and batch-append ZK circuit with zero loss of double-spend safety. |
-| **On-Chain Programs** | 8 Solana programs (Shielded Pool, Guardian Node Registry, Screener Registry, Fee Enclave, Nitro Attestation Verifier, P-384 Signature Verifier, Zone Registry, User Registry) | **4 modular Solidity contracts:** `ShieldedPool.sol`, `AttesterRegistry.sol`, `Groth16Verifier.sol`, `UserRegistry.sol` (+ optional `PaymentRequests.sol`) | Consolidates registries cleanly without hitting contract-size limits; avoids building a custom on-chain AWS Nitro COSE/P-384 verifier during the 10-day sprint while keeping `AttesterRegistry` upgradeable for mainnet. |
-| **Attester Signature Aggregation** | Combined BLS12-381 signature over transaction context digest | **6-of-6 ECDSA (`ecrecover`)** over an **EIP-712 `TransactionContext`** digest | Native EVM precompile (`0x01`), ultra-low gas (~3k gas per signature = ~18k total vs heavy BLS pairing), zero precompile risk, and enforces the exact same unanimous 6/6 requirement. |
-| **Guardian Enclaves** | 3 Guardians running in AWS Nitro Enclaves | **3 independent Dockerized Guardian microservices** holding Shamir viewing-key shares | Preserves distributed key sharding, parallel attestation, and independent policy checks for testnet; hardware Nitro COSE attestation plugs directly into `AttesterRegistry` for mainnet. |
+| **Identity & Key Hierarchy** | Wallet signature → deterministic User Commitment + Master Viewing Key | **EIP-191 signature + `HKDF-SHA256`** deriving `spendingKey`, `viewingKey`, `encKey`, `authKey`, `backupEncKey` → off-chain `zc1...` address | One fixed MetaMask signature regenerates the exact shielded identity on any device without a backend or on-chain identity registry. |
+| **Nullifier Tracking** | Nullifier staging buffer + **Forester** batch-append ZK proof | `mapping(bytes32 => bool) public nullifierSpent;` inside `ShieldedPool.sol` | EVM provides native $O(1)$ key-value storage. Eliminates the Forester service and batch-append circuit with identical double-spend safety. |
+| **Note Encryption & Data Availability** | ML-KEM-768 + **Data Endorser** archive + **Indexer** | **X25519 ECDH + AES-256-GCM encrypted notes emitted directly in `ShieldedPool.sol` events**, scanned via browser `eth_getLogs` into **IndexedDB** | Zero off-chain archive or indexer servers; QDay events are the single canonical data availability layer (ML-KEM-768 / `qday-pqc-sdk` on mainnet roadmap). |
+| **Transaction Submission & Fees** | **Relayer** + **Fee Enclave** | **Direct MetaMask submission** paying `tQDAY` gas; **`0` protocol fee** | Eliminates Relayer and Fee Enclave servers; zero fee deduction from shielded note balances. |
+| **On-Chain Programs** | 8 Solana programs (Pool, Registries, Verifiers) | **2 lean Solidity contracts:** `ShieldedPool.sol` and `Groth16Verifier.sol` | Removes `AttesterRegistry.sol`, `UserRegistry`, and `ZoneRegistry` completely; keeps the on-chain footprint minimal and auditable. |
+| **Auditability & Sender Verification** | Guardian enclaves (2-of-3 shares) + Viewing Keys | **Client-side Viewing Bundle + Ed25519-authenticated encrypted note receipts** | Preserves per-payment counterparty verification and selective disclosure via read-only Viewing Bundles & Payment Receipts without running Guardian or Screener servers. |
 | **Asset Custody** | Shared pool SPL token accounts owned by a PDA | `ShieldedPool.sol` holding `tUSD8` via OpenZeppelin `SafeERC20` | Standard EVM custody; `tUSD8` (`0x456569838f1d43009A91ebA4263147Afd7233483`) is transferred atomically on Shield/Unshield. |
-| **Note Commitment Tree** | Incremental Merkle tree storing frontier + 512 recent roots + program log leaf emissions | Incremental Poseidon Merkle tree (`DEPTH = 20`, frontier + `512`-root ring buffer + `NewCommitment` events) in `ShieldedPool.sol` | Identical architecture: allows concurrent transactions against recent roots without full historical node storage on-chain. |
+| **Note Commitment Tree** | Incremental Merkle tree storing frontier + 512 recent roots | Incremental Poseidon Merkle tree (`DEPTH = 20`, frontier + `512`-root ring buffer + `NewCommitment` events) in `ShieldedPool.sol` | Supports concurrent transactions against recent roots without storing full historical tree nodes on-chain. |
+
+> [!NOTE]
+> **Removed Off-Chain Components (vs. v2):** To minimize off-chain infrastructure completely, v3 removes all 8 Dockerized microservices—**Guardians 1–3 (`:4001–:4003`)**, **Screener (`:4004`)**, **Fee Enclave (`:4005`)**, **Data Endorser (`:4006`)**, **Relayer (`:4007`)**, and **Indexer (`:4008`)**—along with `AttesterRegistry.sol`, `services/`, and `docker-compose.yml`.
 
 ---
 
-## 3. 4-Layer System Architecture
+## 3. 2-Layer Zero-Infrastructure System Architecture
 
 ### 3.1 System Diagram
 ```mermaid
 flowchart TB
-    subgraph L1["Layer 1 — Client Device (web/ · Next.js + wagmi/viem + snarkjs)"]
-        W["EVM Wallet (MetaMask / EIP-3085)"]
-        K["Shielded Key Derivation & IndexedDB Note Store"]
-        ZK["Groth16 Prover (transact.wasm + transact_final.zkey)"]
-        UI["Zebracat UI: Normal Payments, Private Send, QR/Links, Compliance"]
+    subgraph L1["Layer 1 — Client Device (web/ · Next.js + wagmi/viem + snarkjs + IndexedDB)"]
+        W["MetaMask / EIP-3085 Wallet<br/>Signs EIP-191 Recovery + Pays tQDAY Gas"]
+        K["Deterministic Key Engine<br/>EIP-191 Sig -> HKDF-SHA256 -> Master Secret<br/>spendingKey, viewingKey, encKey, authKey, backupEncKey"]
+        ZK["Groth16 Prover & Note Verifier<br/>transact.wasm + transact_final.zkey (Web Worker)<br/>Poseidon4(note) == Commitment + Ed25519 Sender Check"]
+        SYNC["Browser Sync & Merkle Engine<br/>eth_getLogs Scanner -> Trial Decrypt -> Local Poseidon Tree<br/>Owner-Namespaced Encrypted IndexedDB Cache"]
+        UI["Zebracat UI: Landing (/), Dashboard (/app), /send, /receive, /pay, /activity, /verify"]
     end
 
-    subgraph L2["Layer 2 — Off-Chain Infrastructure (services/ · Docker Compose)"]
-        subgraph ATT["6 Required Attesters (Parallel EIP-712 Signing)"]
-            G1["Guardian 1 (:4001)<br/>Privacy + Shamir Share 1"]
-            G2["Guardian 2 (:4002)<br/>Privacy + Shamir Share 2"]
-            G3["Guardian 3 (:4003)<br/>Privacy + Shamir Share 3"]
-            SC["Screener (:4004)<br/>Blocklist & Spend Caps"]
-            FE["Fee Enclave (:4005)<br/>Fee Check & Escrow"]
-            DE["Data Endorser (:4006)<br/>Verify & Archive Notes"]
-        end
-        REL["Relayer (:4007)<br/>Gasless Tx Submitter (pays tQDAY)"]
-        IDX["Indexer (:4008)<br/>Event Listener & Merkle Tree Mirror"]
-    end
-
-    subgraph L3["Layer 3 — QDay Aevum Testnet Contracts (Chain ID 44005)"]
-        SP["ShieldedPool.sol<br/>Poseidon Tree, Nullifiers, Settlement"]
-        AR["AttesterRegistry.sol<br/>6-of-6 ECDSA + ProcessPolicy"]
-        GV["Groth16Verifier.sol<br/>BN254 Pairing Check"]
-        UR["UserRegistry.sol<br/>Handles & Confirmation of Payee"]
+    subgraph L2["Layer 2 — QDay Aevum Testnet On-Chain Layer (Chain ID 44005)"]
+        SP["ShieldedPool.sol<br/>Poseidon Tree (512 roots), nullifierSpent Mapping,<br/>tUSD8 Custody, Emits Uniform-Size Encrypted Notes in Events"]
+        GV["Groth16Verifier.sol<br/>BN254 Pairing Check (9 Public Signals)"]
         TUSD["tUSD8 ERC-20<br/>0x4565...3483"]
     end
 
-    subgraph L4["Layer 4 — Persistent Data & Archives"]
-        DB_DE["Data Endorser SQLite<br/>Encrypted Note Blobs"]
-        DB_G["Guardian SQLite Stores<br/>Shamir Viewing-Key Shares"]
-        DB_FE["Fee Enclave SQLite<br/>Fee Escrow Records"]
-        DB_IDX["Indexer SQLite<br/>Merkle Nodes & Tx Mirror"]
-    end
-
-    UI --> W & K & ZK
-    ZK --> ATT
-    UI -->|Direct Normal tUSD8 Tx| TUSD
-    UI -->|Direct Shield Tx or Relayed Private Tx| REL
-    UI -->|Fetch Merkle Paths & Encrypted Notes| IDX
-    G1 --> DB_G
-    G2 --> DB_G
-    G3 --> DB_G
-    FE --> DB_FE
-    DE --> DB_DE
-    IDX --> DB_IDX
-    DE -->|Serves Archived Notes| IDX
-    REL -->|Submit Tx + Pays Gas| SP
-    SP --> AR & GV & TUSD
-    SP -->|Commitment & Nullifier Events| IDX
-    UI -->|Resolve @handle / Encryption Key| UR
+    UI --> W & K & ZK & SYNC
+    W -->|EIP-191 Signature| K
+    ZK -->|Signed Shield / Transfer / Unshield Tx + tQDAY Gas| W
+    W -->|tUSD8.approve + ShieldedPool.transact| SP
+    SP --> GV & TUSD
+    SP -->|eth_getLogs: NewCommitment with Encrypted Note & NewNullifier| SYNC
 ```
 
-### 3.2 End-to-End Private Transaction Lifecycle
-Suppose Alice privately sends `100 tUSD8` to Bob inside Zebracat:
+### 3.2 Fee Architecture & "Who Pays What?"
+Zebracat charges **0** protocol fee—there is **no fee deduction from the shielded balance** and no Fee Enclave or Relayer tip.
+
+| Transaction / Action | Gas Payer | Gas Currency |
+| :--- | :--- | :--- |
+| **Shield (deposit)** | User (MetaMask) | `tQDAY` |
+| **Private transfer** | User (MetaMask) | `tQDAY` |
+| **Unshield (withdrawal)** | User (MetaMask) | `tQDAY` |
+| **Generate ZK proof** | User's device | No blockchain gas |
+| **Scan transaction history** | User's device / RPC provider (`eth_getLogs`) | No on-chain gas for reads |
+
+Gas is charged strictly for on-chain execution in `tQDAY` paid to QDay validators, never proportional to the `tUSD8` amount transferred.
+
+### 3.3 End-to-End Transaction Execution Flow
+
+```mermaid
+flowchart TB
+    A["Alice's frontend<br/>Select notes, calculate nullifiers, encrypt padded notes, generate Groth16 proof"]
+    B["MetaMask approval<br/>tUSD8.approve() if shielding + sign transact() paying tQDAY gas"]
+    C["ShieldedPool.sol<br/>Check Merkle root, nullifierSpent availability, and encryptedNotesHash"]
+    D["Groth16Verifier.sol<br/>Verify BN254 pairing proof and 9 public inputs (incl. assetId & extDataHash)"]
+    E["Check and consume nullifiers<br/>Mark nullifierSpent[nf] = true for each input"]
+    F["Transaction accepted<br/>Settle tUSD8, insert output commitments into Merkle tree, emit encrypted notes"]
+
+    A --> B --> C --> D --> E --> F
+```
+
+Suppose Alice privately sends `50 tUSD8` to Bob (`zc1...`) from a `100 tUSD8` note (leaving `50 tUSD8` change, with `0` protocol fee):
 
 1. **Client Preparation & Groth16 Proof (`Layer 1`):**
-   - Alice's browser fetches her current Merkle paths and unspent encrypted notes from the **Indexer (`:4008`)**.
-   - Selects input note(s), constructs a **recipient note** (`100 tUSD8` for Bob's shielded pubkey) and **change note** for Alice, and encrypts both output notes using X25519 ECDH + AES-256-GCM.
-   - Generates a **Groth16 ZK proof** locally in the browser using `snarkjs` (`transact.wasm` + `transact_final.zkey`).
-   - Computes `encryptedNotesHash = keccak256(abi.encode(encryptedNote0, encryptedNote1))` and constructs the EIP-712 `TransactionContext` (including `submitter = Relayer address`, `publicAmount`, `fee`, `relayerTip`, `deadline`, `extDataHash`).
-2. **Parallel 6-Attester Verification (`Layer 2`):**
-   - Client dispatches the transaction bundle in parallel to all 6 attesters:
-     - **Guardians 1, 2, 3 (`:4001–:4003`):** Validate transaction structure, verify Shamir viewing-key shares are committed for compliance auditability, and sign the EIP-712 digest.
-     - **Screener (`:4004`):** Checks public counterparties (on Shield/Unshield) and submitter against blocklists, enforces per-tx/daily spend caps, and signs.
-     - **Fee Enclave (`:4005`):** Verifies protocol fee and relayer tip match on-chain `ProcessPolicy`, records fee escrow metadata, and signs.
-     - **Data Endorser (`:4006`):** Verifies `keccak256` of the encrypted output notes matches `encryptedNotesHash`, **persists the encrypted notes to its archive DB first**, and only then signs the digest (ensuring Bob can always recover his funds).
-   - **Rule:** All 6 signatures are mandatory. Any single attester refusal halts the transaction with a clear user-facing reason.
-3. **Package & Relay (`Layer 1 → Layer 2`):**
-   - Client collects the 6 ECDSA signatures (`bytes[6]`) and sends `(proof, extData, signatures)` to the **Relayer (`:4007`)**.
-   - Relayer runs a pre-flight `eth_call` simulation against `https://rpc-test.qday.info` and submits the transaction to `ShieldedPool.transact(...)`, paying `tQDAY` gas.
-4. **On-Chain Atomic Verification & Settlement (`Layer 3`):**
-   - `ShieldedPool.sol` validates:
-     1. `block.timestamp <= extData.deadline` (proof freshness / policy max age).
-     2. `extData.submitter == msg.sender` (prevents relayer front-running).
-     3. `isKnownRoot(proof.root)` (root is in the last `512` roots).
-     4. Both `inputNullifiers` are unspent (`!nullifiers[nf]`).
-     5. `extDataHash` matches `keccak256(abi.encode(extData)) % SNARK_SCALAR_FIELD`.
-     6. `AttesterRegistry.verifyAllAttesters(txContext, signatures)` passes 6/6 unique valid signatures.
-     7. `Groth16Verifier.verifyProof(...)` returns `true`.
-   - Marks `inputNullifiers` as spent, appends `outputCommitments` to the incremental Poseidon Merkle tree (updating the 512-root ring buffer), settles `tUSD8` inflows/outflows/fees/tips, and emits `NewCommitment`, `NewNullifier`, and `Transact` events.
-5. **Indexer Sync & Recipient Recovery (`Layer 2 → Layer 4 → Layer 1`):**
-   - **Indexer (`:4008`)** catches the on-chain events, updates its local Poseidon Merkle tree mirror, pulls the matching encrypted notes from **Data Endorser**, and serves them to Bob's browser, which decrypts the `100 tUSD8` note locally with his viewing key.
+   - Alice connects MetaMask, derives/unlocks her local keys via EIP-191 + `HKDF-SHA256`, and syncs any recent `ShieldedPool` logs via `eth_getLogs`.
+   - Selects her `100 tUSD8` input note (+ 1 disabled zero-amount input slot) and builds **Output Note 0** (`50 tUSD8` to Bob's `ownerPubKey`) and **Output Note 1** (`50 tUSD8` change to Alice's `ownerPubKey`). Any disabled input slot uses fresh independent CSPRNG dummy credentials (`inSpendingKey`, `inBlinding`, `inPathIndices`).
+   - Optionally attaches Alice's `senderAddress` (`zc1...`) and `senderSig` (`Ed25519` over `C0` and note fields), then encrypts each real note payload (`X25519 ECDH + HKDF-SHA256 + AES-256-GCM`) with a dual-wrapped AES key for recipient decryption (`encPubKey`) and sender outgoing recovery (`viewingKey`). Any 0-amount dummy output (1 on Shield, 2 on Unshield) is encrypted to a fresh random ephemeral X25519 key and **padded to the exact same fixed ciphertext length (384 bytes)** so all `encryptedNotes[0..1]` blobs are indistinguishable on-chain.
+   - **Mandatory Sender Pre-Submission Self-Verification:** Before prompting MetaMask, Alice's browser locally verifies each real serialized output note by testing recipient decryption via `X25519(ephPriv, recipient.encPubKey)` AND her own `viewingKey` outgoing wrap, asserting `Poseidon4(recoveredNote) === outputCommitments[j]` and valid `senderSig` (if attached); dummy outputs are checked for uniform 384-byte length and `encryptedNotesHash` match. Any mismatch aborts locally.
+   - Generates the **Groth16 ZK proof** inside a **Web Worker** (`web/lib/zk.worker.ts`) via `snarkjs` (`transact.wasm` + `transact_final.zkey`), binding `extDataHash` directly inside the circuit (`extDataHashSquare <== extDataHash * extDataHash`).
+2. **MetaMask Approval (`tUSD8.approve()` + `transact()`):** On **Shield**, the UI first checks `tUSD8.allowance(user, shieldedPool)` and prompts `tUSD8.approve(shieldedPool, publicInflow)` if allowance is insufficient. Alice then approves `ShieldedPool.transact(proof, extData, encryptedNotes)` in MetaMask.
+3. **Gas Payment:** MetaMask submits the transaction directly to QDay Aevum (`https://rpc-test.qday.info`) and pays gas in `tQDAY`.
+4. **On-Chain Proof Verification:** `ShieldedPool.sol` validates `extData.submitter == msg.sender`, deadline freshness, `keccak256(abi.encode(encryptedNotes[0], encryptedNotes[1])) == extData.encryptedNotesHash`, `expectedExtDataHash`, field/uint64 bounds, and delegates to `Groth16Verifier.sol` for BN254 pairing verification over the **9 public signals** (including `assetId = uint256(uint160(address(tUSD8)))`).
+5. **Root & Nullifier Checks:** `ShieldedPool.sol` confirms `isKnownRoot(proof.root)` (`root != 0` in the 512-root ring buffer), `inputNullifiers[0] != inputNullifiers[1]`, and `!nullifierSpent[nf]` for both inputs.
+6. **Consume Nullifiers:** `ShieldedPool.sol` marks `nullifierSpent[nf0] = true` and `nullifierSpent[nf1] = true`.
+7. **Insert Commitments, Settle & Emit Notes:** Checks `nextIndex + 2 <= MAX_LEAVES`, appends `outputCommitments[0..1]` into the 20-level Poseidon Merkle tree (pushing 1 new root into `roots[512]`), settles any `publicInflow` / `publicOutflow` `tUSD8` via `SafeERC20` (with zero fee deduction), and emits `NewCommitment(commitment, leafIndex, encryptedNote)` and `NewNullifier(nullifier)`.
+8. **Recipient `eth_getLogs` Sync (`Layer 2 → Layer 1`):** Bob's browser fetches `ShieldedPool` events via `eth_getLogs`, downloads `encryptedNote` payloads from the logs, trial-decrypts with his local `encPrivKey`, asserts `Poseidon4(amount, assetId, bobOwnerPubKey, blinding) === onChainCommitment`, verifies `senderSig` to display Alice's **Verified Sender (`zc1...`)** badge, updates his local Merkle tree, and saves everything to his `ownerPubKey`-namespaced **IndexedDB** store.
 
 ---
 
-## 4. ZK Circuit & Cryptographic Specification (`circuits/`)
+## 4. Key Derivation, Shielded Addressing & Sender Verification
 
-### 4.1 UTXO Note Model
-All amounts use `tUSD8` base units (`uint64`, 6 decimals, max `18,446,744,073,709.551615 tUSD8`).
-- **Key Derivation:** From one deterministic MetaMask `personal_sign` message (`"Zebracat Shielded Identity v1\nChain: 44005"`), derive:
-  - `spendingKey`: `Poseidon(keccak256(sig)) % SNARK_SCALAR_FIELD`
-  - `shieldedPubKey`: `Poseidon(spendingKey)`
-  - `viewingKey`: `Poseidon(spendingKey, 1)`
-  - `encryptionKeyPair`: X25519 keypair derived via HKDF-SHA256 from `sig`
-- **Note Commitment:**  
-  `commitment = Poseidon(amount, assetId, ownerPubKey, blinding)`  
-  *(where `assetId` for `tUSD8` is `uint256(uint160(0x456569838f1d43009A91ebA4263147Afd7233483))`)*
-- **Nullifier:**  
-  `nullifier = Poseidon(commitment, leafIndex, spendingKey)`
+### 4.1 Deterministic Key Derivation Flow
 
-### 4.2 Unified 2-in-2-out Join-Split Circuit (`circuits/transact.circom`)
-Using a single **2-input, 2-output Join-Split circuit** (patterned on Tornado Nova / UTXO shielded pools) handles all three privacy operations with **one trusted setup and one on-chain verifier**:
-- **Shield (Deposit):** `inAmount = [0, 0]`, `publicAmount = +depositAmount`, `outAmount = [depositAmount - fee, 0]`.
-- **Private Transfer:** `inAmount = [n0, n1]`, `publicAmount = 0`, `outAmount = [sendAmount, changeAmount]`.
-- **Unshield (Withdraw):** `inAmount = [n0, n1]`, `publicAmount = -withdrawAmount`, `outAmount = [changeAmount, 0]`.
+```mermaid
+flowchart TB
+    MM["MetaMask / EVM wallet<br/>User's original wallet"]
+    MSG["Signs fixed recovery message<br/>EIP-191 personal_sign"]
+    SIG["EIP-191 signature<br/>65-byte deterministic signature"]
+    HKDF["HKDF-SHA256 + domain separation"]
+    MS["Master secret<br/>Derived locally in the browser"]
 
-**Public Signals (7 field elements):**
-1. `root` — Poseidon Merkle root (checked against on-chain 512-root history)
-2. `publicAmount` — Field-encoded net deposit (`> 0`) or withdrawal (`< 0`, represented as `SNARK_SCALAR_FIELD - absAmount`)
-3. `extDataHash` — `uint256(keccak256(abi.encode(extData))) % SNARK_SCALAR_FIELD`
-4. `inputNullifiers[2]` — Nullifiers for the 2 input notes
-5. `outputCommitments[2]` — Commitments for the 2 output notes
+    subgraph KEYS["Domain-Separated Subkeys"]
+        SK["Spending key<br/>BN254 scalar -> ownerPubKey = Poseidon1(spendingKey)"]
+        VK["Viewing key<br/>32B outgoing decryption & read-only audit export"]
+        EK["Encryption key<br/>X25519 keypair for receiving encrypted notes"]
+        AK["Sender Auth key<br/>Ed25519 keypair for authenticated sender attribution"]
+        BK["Backup encryption key<br/>AES-256-GCM key for IndexedDB & optional JSON export"]
+    end
+
+    ID["Same Zebracat shielded identity (zc1...)<br/>Regenerated on every compatible recovery"]
+
+    MM --> MSG --> SIG --> HKDF --> MS --> KEYS --> ID
+```
+
+- **Fixed Recovery Message:**
+  ```text
+  Zebracat Shielded Identity v1
+  Network: QDay Aevum (44005)
+  Domain: zebracat.privacy.v1
+  Purpose: Deterministically derive your Zebracat spending, viewing, and encryption keys locally. Signing this message costs no gas and sends no on-chain transaction.
+  ```
+- **Exact HKDF-SHA256 Derivation:**
+  - `masterSecret = HKDF-Extract(salt = SHA256("zebracat-master-v1"), ikm = eip191SignatureBytes)`
+  - `spendingKey`: 64-byte `HKDF-Expand(masterSecret, "zebracat-spending-v1", 64)` interpreted big-endian modulo `SNARK_SCALAR_FIELD` (64 bytes eliminates modulo bias). `ownerPubKey = Poseidon1(spendingKey)`.
+  - `viewingKey`: 32-byte `HKDF-Expand(masterSecret, "zebracat-viewing-v1", 32)` (used as symmetric key-wrapping key for outgoing note recovery; paired with `encPrivKey` and `ownerPubKey` inside the read-only **Viewing Bundle**).
+  - `encPrivKey`: 32-byte `HKDF-Expand(masterSecret, "zebracat-encryption-v1", 32)` clamped for **X25519** → `encPubKey`.
+  - `authPrivKey`: 32-byte `HKDF-Expand(masterSecret, "zebracat-sender-auth-v1", 32)` seed for **Ed25519** → `authPubKey`.
+  - `backupEncKey`: 32-byte `HKDF-Expand(masterSecret, "zebracat-backup-v1", 32)` for **AES-256-GCM** encryption of `ownerPubKey`-namespaced IndexedDB vault state and optional encrypted JSON backups.
+- **Compatibility & Multi-Account Note:** Standard EOAs (MetaMask) produce deterministic RFC 6979 ECDSA signatures, regenerating the exact same `zc1...` identity on any browser or fresh device. An **optional encrypted JSON backup** export/import is retained on `/verify` for non-deterministic hardware or smart-contract wallets. On MetaMask `accountsChanged`, the client clears in-memory derived keys immediately and switches to the matching `ownerPubKey`-namespaced IndexedDB store so multiple accounts never overwrite one another.
+
+### 4.2 What the Sender Needs to Know to Pay the Receiver (Nimbus Tech Adapted)
+In **Nimbus Privacy**, a user's shielded identity binds their note-ownership public key and asymmetric encryption public key together so a payer only needs one compact shielded identifier.
+
+In **Zebracat** (with zero registries or backend servers), the sender only needs **one thing**: the receiver's off-chain **Shielded Address (`zc1...`)**, shared via copy-paste, QR code, or `/pay?shielded=zc1...`.
+
+- **Extended Bech32m Payload (`hrp = "zc"`, `limit = 256` via `@scure/base` `bech32m.encode("zc", words, 256)` — 97 raw bytes / ~163 chars):**
+  *(Passing `limit = 256` is required because 97 bytes exceeds BIP-350's default 90-character limit.)*
+  | Field | Size | Purpose |
+  | :--- | :--- | :--- |
+  | `version` | `1 byte` (`0x01`) | Address schema version |
+  | `ownerPubKey` | `32 bytes` | BN254 field element `Poseidon1(spendingKey)` — placed into note commitment `C` so only the receiver's `spendingKey` can derive `NF` and spend the note |
+  | `encPubKey` | `32 bytes` | Receiver's **X25519** public key — used by the sender to encrypt the note payload directly into the on-chain event so only the receiver can decrypt it |
+  | `authPubKey` | `32 bytes` | Receiver's **Ed25519** public key — binds the address so counterparties can also verify payments sent *from* this `zc1...` address |
+
+- **Nimbus-Style Identity Fingerprint:**
+  $$\text{identityCommitment} = \text{Poseidon3}\big(\text{ownerPubKey},\ \text{field}(\text{encPubKey}),\ \text{field}(\text{authPubKey})\big)$$
+  where $\text{field}(x) = \text{bytesToBigIntBE}(x) \bmod \text{SNARK\_SCALAR\_FIELD}$, shown alongside `zc1...` as a short visual verification fingerprint (with zero on-chain registration required).
+
+### 4.3 How Receiver & Sender Both Verify Which Particular Sender Sent the Funds (Nimbus Tech Adapted)
+Because private transfers inside `ShieldedPool.sol` hide `msg.sender`'s shielded identity from the public chain—and a plain text `memo` field alone can be spoofed by anyone—Zebracat implements **cryptographic sender authentication inside the encrypted note**, plus **Nimbus-style Viewing Bundle recovery & Payment Receipts**:
+
+1. **Sender-Authenticated Encrypted Note (`senderSig` bound to Commitment `C` & Deployment Domain):**
+   - When Alice sends to Bob (`zc1...`), her client optionally embeds `senderAddress` (`alice zc1...`) and an **Ed25519 signature** inside the encrypted note payload (completely invisible to on-chain observers), using fixed-width big-endian binary concatenation:
+     ```text
+     authDigest = SHA256(
+       "zebracat-sender-auth-v1" ||   // 23 bytes ASCII domain tag
+       uint64BE(chainId) ||           // 8 bytes (44005)
+       shieldedPoolAddress ||         // 20 bytes
+       bytes32BE(C) ||                // 32-byte Poseidon note commitment
+       uint64BE(amount) ||            // 8 bytes
+       bytes32BE(assetId) ||          // 32 bytes
+       bytes32BE(recipientOwnerPubKey) || // 32 bytes
+       SHA256(memoBytes)              // 32 bytes
+     )
+     senderSig = Ed25519.sign(alice.authPrivKey, authDigest)
+     ```
+   - **Why binding to `C` and `(chainId, shieldedPoolAddress)` matters:** Because `C` includes a fresh random `blinding` and matches the unique on-chain `NewCommitment` event at `leafIndex`, `senderSig` cannot be replayed across notes, chains, or contracts, nor forged without Alice's `authPrivKey`.
+2. **Receiver Verification on Decryption:**
+   - When Bob's browser downloads `NewCommitment` via `eth_getLogs` and decrypts the note with `bob.encPrivKey`:
+     1. **Spendability Check:** Recomputes `C' = Poseidon4(amount, assetId, bob.ownerPubKey, blinding)` and asserts `C' === onChainCommitment`.
+     2. **Sender Authenticity Check:** Decodes `senderAddress` to extract `alice.authPubKey`, recomputes `authDigest`, and runs `Ed25519.verify(alice.authPubKey, senderSig, authDigest)`.
+     3. **UI Result:** Displays **Verified Sender: `zc1...` (Matches `senderAddress`)** when valid, **Anonymous** if omitted, or flags/rejects attribution as **Tampered Attribution** if verification fails.
+3. **Sender Verification, Uniform Ciphertext Padding, Viewing Bundle & Payment Receipts:**
+   - Each real encrypted note wraps its per-note 256-bit `noteAesKey` twice and is **padded to a uniform 384 bytes**:
+     - **Recipient Wrap:** `X25519(ephPriv, recipient.encPubKey)` + `HKDF-SHA256` (`"zebracat-note-v1"`).
+     - **Sender Outgoing Wrap:** `HKDF-SHA256(sender.viewingKey || C, "zebracat-outgoing-v1")`.
+   - Any 0-amount dummy output is encrypted to a fresh random ephemeral X25519 key and **padded to the same 384 bytes** so Shield, Private Transfer, and Unshield events have identical ciphertext lengths.
+   - **Read-Only Viewing Bundle:** Exporting `{ ownerPubKey, encPrivKey, viewingKey }` grants an auditor read-only decryption of **both incoming and outgoing** notes while keeping `spendingKey` strictly private (zero spend power; spent-status auditing requires sharing per-note nullifiers separately).
+   - **Verifiable Payment Receipts:** Either Alice or Bob can export a **Verifiable Payment Receipt** JSON (`{ chainId, poolAddress, txHash, leafIndex, commitment, noteFields, senderAddress, senderSig }`) that any third party can verify on `/verify` by querying `NewCommitment` filtered by indexed `commitment` via `eth_getLogs`, checking `Poseidon4(noteFields) === commitment`, and validating `senderSig`.
+
+### 4.4 Note Schema, Double-Spending Prevention & Cross-Language Poseidon Parity
+
+#### Note Schema
+| Field | Location | Purpose |
+| :--- | :--- | :--- |
+| `amount` | Encrypted note + circuit | Number of `tUSD8` base units (`uint64`, 6 decimals, e.g., `100_000_000` = `100 tUSD8`) |
+| `assetId` | Encrypted note + circuit | Identifies the token (`uint256(uint160(0x456569838f1d43009A91ebA4263147Afd7233483))`) |
+| `ownerPubKey` | Encrypted note + `zc1...` | Identifies the shielded owner (`Poseidon1(spendingKey)`) |
+| `blinding` | Encrypted note + circuit | Random 254-bit secret hiding the note's contents inside `C` |
+| `nullifierSecret` | **Local-only (`spendingKey`)** | Secret used in deriving the nullifier `NF` |
+| `memo` | Encrypted note (optional) | Optional payment reference / invoice note (up to 256 bytes) |
+| `senderAddress` | Encrypted note (optional) | Sender's `zc1...` shielded address for attribution |
+| `senderSig` | Encrypted note (optional) | 64-byte `Ed25519` signature binding `senderAddress` to commitment `C` |
+
+> [!IMPORTANT]
+> **Security of `nullifierSecret`:** `nullifierSecret` is the receiver's private `spendingKey` derived locally from their Master Secret. It is **never** included in the ciphertext sent by Alice to Bob—otherwise Alice could compute Bob's nullifier `NF` and monitor on-chain when Bob spends his note.
+
+#### Prevention of Double Spending
+1. **Unique Commitment (`C`):**
+   $$C = \text{Poseidon}(\text{amount},\ \text{assetId},\ \text{ownerPubKey},\ \text{blinding})$$
+2. **Deterministic Private Nullifier (`NF`):**
+   $$NF = \text{Poseidon}(C,\ \text{leafIndex},\ \text{spendingKey})$$
+   Spending the same note again produces the exact same `NF`, while `spendingKey` remains private inside the Groth16 witness.
+3. **Authoritative On-Chain Record (`ShieldedPool.sol`):**
+   ```solidity
+   mapping(bytes32 => bool) public nullifierSpent;
+   ```
+
+#### Cross-Language Poseidon Lock (Day 1 Prerequisite)
+Before writing `ShieldedPool.sol`, generate and assert identical field outputs across **Circom (`circomlib`)**, **Solidity (`poseidon-solidity` `PoseidonT3`)**, **TypeScript (`circomlibjs`)**, and **Browser JS (`poseidon-lite`, zero Node polyfills for Next.js 16 Turbopack)** for:
+- `Poseidon1(x)` (owner public key derivation — Circom / `circomlibjs` / `poseidon-lite`)
+- `Poseidon2(left, right)` (20-level Merkle tree — Circom / `circomlibjs` / `poseidon-lite` / Solidity `PoseidonT3`)
+- `Poseidon3(commitment, leafIndex, spendingKey)` (nullifier & identity fingerprint — Circom / `circomlibjs` / `poseidon-lite`)
+- `Poseidon4(amount, assetId, ownerPubKey, blinding)` (note commitment — Circom / `circomlibjs` / `poseidon-lite`)
+
+---
+
+## 5. ZK Circuit Specification (`circuits/`)
+
+### 5.1 Unified Zero-Fee 2-in-2-out Join-Split Circuit (`circuits/transact.circom`)
+One Groth16 circuit handles **Shield**, **Private Transfer**, and **Unshield** with **zero protocol fees**.
+
+**Public Signals (9 field elements — exact order locked between Circom and Solidity):**
+1. `root` — Poseidon Merkle root (checked against on-chain 512-root ring buffer)
+2. `publicInflow` — Non-negative `uint64` public `tUSD8` deposited into the pool (`> 0` on Shield, `0` otherwise)
+3. `publicOutflow` — Non-negative `uint64` public `tUSD8` withdrawn from the pool (`> 0` on Unshield, `0` otherwise)
+4. `assetId` — `uint256(uint160(address(tUSD8)))` (bound on-chain so provers cannot forge commitments with an arbitrary asset ID, while staying decoupled from any single test/deployment token address)
+5. `extDataHash` — `uint256(keccak256(abi.encode(extData))) % SNARK_SCALAR_FIELD`
+6. `inputNullifiers[2]` — Nullifiers for the 2 input slots
+7. `outputCommitments[2]` — Commitments for the 2 output slots
 
 **Private Inputs:**
 - `inAmount[2]`, `inSpendingKey[2]`, `inBlinding[2]`, `inPathIndices[2]`, `inPathElements[2][20]`
 - `outAmount[2]`, `outPubKey[2]`, `outBlinding[2]`
-- `assetId` (can also be fixed or public; keeping `assetId` constrained to `tUSD8` prevents cross-asset confusion)
 
-**Core R1CS Constraints:**
-1. **Input Note Verification (for each $i \in \{0, 1\}$):**
-   - Compute `inPubKey[i] = Poseidon(inSpendingKey[i])`.
-   - Compute `inCommitment[i] = Poseidon(inAmount[i], assetId, inPubKey[i], inBlinding[i])`.
-   - Verify Merkle proof `MerkleTreeChecker(20)` from `inCommitment[i]` to `computedRoot[i]`.
-   - **Zero-amount dummy check:** `ForceEqualIfEnabled` enforces `computedRoot[i] === root` **only when `inAmount[i] != 0`** (allowing deposits and 1-input spends to use dummy zero-value inputs without valid Merkle paths).
-   - Compute `inputNullifiers[i] === Poseidon(inCommitment[i], inPathIndices[i], inSpendingKey[i])`.
-2. **Output Note Verification (for each $j \in \{0, 1\}$):**
-   - `Num2Bits(64)` range check on `outAmount[j]` (prevents field wrap-around inflation).
-   - `outputCommitments[j] === Poseidon(outAmount[j], assetId, outPubKey[j], outBlinding[j])`.
-3. **Value Conservation:**
-   - `(inAmount[0] + inAmount[1] + publicAmount) === (outAmount[0] + outAmount[1])`.
-   - Enforce `Num2Bits(64)` on `inAmount[i]` as well.
-4. **Anti-Malleability Binding:**
-   - `signal extDataHashSquare <== extDataHash * extDataHash;` (forces `extDataHash` into the constraint system so proofs cannot be re-targeted to a different recipient, fee, or submitter).
+**Exact R1CS Constraints:**
+1. **Non-Negative Range & Mutual Exclusion:**
+   - `Num2Bits(64)` on `publicInflow`, `publicOutflow`, `inAmount[0..1]`, and `outAmount[0..1]`.
+   - `publicInflow * publicOutflow === 0` (cannot deposit and withdraw in the same tx).
+2. **Zero-Fee Value Conservation (Matches Solidity 1:1):**
+   - `inAmount[0] + inAmount[1] + publicInflow === outAmount[0] + outAmount[1] + publicOutflow`
+3. **Rigorous Disabled-Slot Semantics & Collision-Free Dummy Nullifiers:**
+   - **Disabled Input (`inAmount[i] == 0`):** `IsZero()` sets `isDummy[i] = 1`. `ForceEqualIfEnabled()` enforces `computedRoot[i] === root` **only when `inAmount[i] != 0`**. For any disabled input slot, the client **must** generate fresh independent 254-bit CSPRNG values for **both** `inSpendingKey[i]` (never reusing the user's real `spendingKey`) and `inBlinding[i]`, plus a random 20-bit `inPathIndices[i]`. The circuit computes `inputNullifiers[i] === Poseidon3(inCommitment[i], inPathIndices[i], inSpendingKey[i])`, and `ShieldedPool.sol` enforces `inputNullifiers[0] != inputNullifiers[1]` and `!nullifierSpent[nf]`, guaranteeing dummy nullifiers never collide across repeated transactions and never leak input count.
+   - **Disabled Output (`outAmount[j] == 0`):** Still computes `outputCommitments[j] === Poseidon4(0, assetId, outPubKey[j], outBlinding[j])` with fresh random blinding so every transaction uniformly emits 2 indistinguishable commitments.
+4. **Input & Output Commitment Integrity:**
+   - `inPubKey[i] = Poseidon1(inSpendingKey[i])`
+   - `inCommitment[i] = Poseidon4(inAmount[i], assetId, inPubKey[i], inBlinding[i])`
+   - `MerkleTreeChecker(20)` computes `computedRoot[i]` from `inCommitment[i]`, `inPathIndices[i]`, and `inPathElements[i]`.
+   - `outputCommitments[j] === Poseidon4(outAmount[j], assetId, outPubKey[j], outBlinding[j])`.
+5. **Explicit `ExtData` Binding (Anti-Malleability without `PoseidonT5`):**
+   - `signal extDataHashSquare <== extDataHash * extDataHash;`
+   - Because `extDataHash`, `root`, `assetId`, `inputNullifiers[2]`, and `outputCommitments[2]` are all public inputs verified by `Groth16Verifier.sol`, adding this quadratic constraint prevents optimizer elimination and ensures any mutation to `recipient`, `submitter`, `deadline`, or `encryptedNotesHash` causes Groth16 verification to fail—with **1 R1CS constraint** and **zero `PoseidonT5` bytecode** in `ShieldedPool.sol`.
 
-### 4.3 Viewing Key Sharding & Note Encryption
-- **Output Note Encryption:** Sender generates an ephemeral X25519 keypair `(ephPriv, ephPub)`, computes shared secret via `ECDH(ephPriv, recipientEncPubKey)`, derives AES-256-GCM key via HKDF, and encrypts JSON `{ amount, assetId, ownerPubKey, blinding, memo, senderHandle }`. Output blob = `ephPub || iv || authTag || ciphertext`.
-- **Guardian Shamir Viewing-Key Shares:** When a user enables Compliant Mode (or generates a per-tx audit key), the client splits the `viewingKey` (or per-tx decryption key) into **3 shares (2-of-3 threshold)** over GF($2^8$) / Shamir Secret Sharing and submits Share $i$ encrypted to Guardian $i$'s public key during attestation. On an authorized audit in `/compliance`, combining shares from any 2 (or all 3) Guardians reconstructs the viewing key to decrypt the transaction receipt.
+**Zero-Fee Numerical Accounting Examples (`tUSD8`, 6 decimals):**
+- **Shield `100 tUSD8`:** `in=[0, 0]`, `publicInflow=100`, `publicOutflow=0`, `out=[100, 0]` → `0 + 0 + 100 = 100 + 0 + 0` ✓
+- **Private Transfer `50 tUSD8`:** `in=[100, 0]`, `publicInflow=0`, `publicOutflow=0`, `out=[50, 50]` → `100 + 0 + 0 = 50 + 50 + 0` ✓
+- **Unshield `50 tUSD8`:** `in=[50, 0]`, `publicInflow=0`, `publicOutflow=50`, `out=[0, 0]` → `50 + 0 + 0 = 0 + 0 + 50` ✓
 
-### 4.4 Circuit Build & Trusted Setup Pipeline
-*(Local check showed `node`, `npm`, `pnpm`, `docker`, and `git` are installed; `circom` and `snarkjs` are not yet installed globally — we will install `snarkjs` via npm devDependencies and run `circom` via official Rust binary or Docker image.)*
-1. Compile `transact.circom` (`DEPTH = 20`) → `transact.r1cs`, `transact.wasm`, `transact.sym`.
-2. Download or generate Powers of Tau (`pot16_final.ptau`, supports up to $2^{16} = 65,536$ constraints; 2-in-2-out Poseidon depth-20 circuit is ~25k–32k constraints).
-3. Run Groth16 Phase 2 setup + beacon contribution → `transact_final.zkey` + `verification_key.json`.
-4. Export Solidity verifier: `snarkjs zkey export solidityverifier transact_final.zkey ../contracts/src/Groth16Verifier.sol`.
-5. Copy `transact.wasm` and `transact_final.zkey` to `web/public/zk/` for browser proving.
+### 5.2 Circuit Build & Trusted Setup Pipeline
+*(Local check confirmed `node`, `npm`, `pnpm`, `docker`, and `git` are installed; `snarkjs` will be added as an npm devDependency and `circom` run via official binary or Docker using a cross-platform Node/TypeScript script `circuits/scripts/build_circuits.ts` for Windows compatibility.)*
+1. Compile `transact.circom` (`DEPTH = 20`) → `transact.r1cs`, `transact.wasm`, `transact.sym` (inspect constraint count; expected ~14k–16k constraints).
+2. Download/prepare **`pot15_final.ptau`** ($2^{15} = 32,768$ constraints, halving browser `.zkey` download size to ~8–10 MB; fall back to `pot16_final.ptau` only if constraints exceed `32,768`).
+3. Run Groth16 Phase 2 setup + single testnet beacon contribution (documented as a testnet-only setup) → `transact_final.zkey` + `verification_key.json`.
+4. Export Solidity verifier → `contracts/src/Groth16Verifier.sol` (9 public inputs).
+5. Copy `transact.wasm` and `transact_final.zkey` → `web/public/zk/`.
 
 ---
 
-## 5. Smart Contract Specification (`contracts/`)
+## 6. Smart Contract Specification (`contracts/`)
 
-### 5.1 Toolchain Choice
-Use **Hardhat** (`hardhat` + `@nomicfoundation/hardhat-toolbox-viem` + `@openzeppelin/contracts` + `poseidon-solidity` / `circomlibjs`) because Node.js and npm are already installed locally on Windows, avoiding Rust/Foundry installation overhead while supporting fast TypeScript tests and direct deployment to QDay Aevum (`https://rpc-test.qday.info`, Chain ID `44005`).
+### 6.1 Toolchain & Minimal 2-Contract Architecture
+Use **Hardhat** (`hardhat` + `@nomicfoundation/hardhat-toolbox-viem` + `@openzeppelin/contracts` + `poseidon-solidity` + `circomlibjs`).  
+**Only 2 contracts** are deployed on QDay Aevum Testnet (`44005`)—no attester, relayer, identity, or payment-request registries:
 
-### 5.2 Contract Architecture
-1. **`AttesterRegistry.sol`** (replaces Solana's Guardian Node Registry, Screener Registry, Fee Enclave, Zone Registry)
-   - Stores the 6 authorized attester addresses: `guardian1`, `guardian2`, `guardian3`, `screener`, `feeEnclave`, `dataEndorser`.
-   - Stores `ProcessPolicy`:
-     - `uint256 maxProofAge` (e.g., `600` seconds)
-     - `uint16 protocolFeeBps` (e.g., `10` bps = `0.10%`)
-     - `uint256 maxSingleTxAmount` (e.g., `10_000 * 1e6` = `10,000 tUSD8`)
-     - `bool paused`
-     - `address feeCollector`
-   - Defines EIP-712 domain (`name: "ZebracatShieldedPool"`, `version: "1"`, `chainId: 44005`, `verifyingContract: shieldPool`) and `TransactionContext` struct hash:
-     ```solidity
-     struct TransactionContext {
-         bytes32 root;
-         int256 publicAmount;
-         bytes32 extDataHash;
-         bytes32[2] inputNullifiers;
-         bytes32[2] outputCommitments;
-         uint256 deadline;
-         address submitter;
-     }
-     ```
-   - `verifyAllAttesters(bytes32 digest, bytes[6] calldata signatures)`: Recovers each signer with OpenZeppelin `ECDSA.recover` and verifies `signers[0..5]` match `[guardian1, guardian2, guardian3, screener, feeEnclave, dataEndorser]` strictly in order (ensuring all 6 distinct attesters signed).
-   - Includes `attestationMetadata` fields (optional enclave quote hash / PCR0 placeholder) to document the mainnet AWS Nitro COSE/P-384 upgrade path.
+1. **`Groth16Verifier.sol`**
+   - Auto-generated by `snarkjs` targeting BN254 precompiles (`0x06`, `0x07`, `0x08`) for **9 public inputs**.
 
-2. **`UserRegistry.sol`** (Confirmation of Payee & Shielded Address Book — inspired by ERC-8004)
-   - Maps `address => Profile { bytes32 shieldedPubKey; bytes32 encryptionPubKey; string handle; bool active; }` and `keccak256(handle) => address`.
-   - Enables `/send` and `/pay` to verify recipient identity ("Confirmation of Payee") before normal or private transfers and resolve `@alice` → both public EVM address and X25519/Poseidon shielded keys.
-
-3. **`Groth16Verifier.sol`**
-   - Auto-generated by `snarkjs` targeting BN254 (`ecAdd` `0x06`, `ecMul` `0x07`, `ecPairing` `0x08`).
-
-4. **`ShieldedPool.sol`** (`ReentrancyGuard`, `Ownable`)
-   - **Immutable Assets:** `IERC20 public immutable tUSD8` (`0x456569838f1d43009A91ebA4263147Afd7233483`), `IAttesterRegistry public immutable attesterRegistry`, `IGroth16Verifier public immutable verifier`.
-   - **Incremental Poseidon Merkle Tree (`DEPTH = 20`, max $2^{20} = 1,048,576$ notes):**
+2. **`ShieldedPool.sol`** (`ReentrancyGuard`, `Pausable`, `Ownable`)
+   - **Immutables & Poseidon Library:** `IERC20 public immutable tUSD8` (`0x456569838f1d43009A91ebA4263147Afd7233483`), `IGroth16Verifier public immutable verifier`, `uint256 public immutable assetId = uint256(uint160(address(tUSD8)))`. Uses **only `PoseidonT3` (`Poseidon2`)** for the Merkle tree so bytecode stays well under EIP-170's 24 KB limit.
+   - **Canonical Incremental Poseidon Merkle Tree (`DEPTH = 20`, `MAX_LEAVES = 2**20 = 1_048_576`):**
+     - `uint256 public constant ZERO_VALUE = uint256(keccak256("zebracat")) % SNARK_SCALAR_FIELD;`
+     - `zeros[20]` (`zeros[0] = ZERO_VALUE`, `zeros[i] = PoseidonT3.hash([zeros[i-1], zeros[i-1]])`) shared verbatim with `web/lib/merkle.ts`.
+     - Constructor seeds `filledSubtrees[0..19] = zeros[0..19]` and `roots[0] = emptyTreeRoot` (the 20-level empty root) so the very first Shield succeeds.
      - `uint32 public nextIndex`
      - `uint256[20] public filledSubtrees` (frontier)
-     - `uint256[512] public roots` (ring buffer of the 512 most recent roots)
+     - `uint256[512] public roots` (ring buffer of last 512 transaction roots; inserting 2 leaves per `transact()` pushes **1 new root** after both leaves are appended)
      - `uint32 public currentRootIndex`
-     - `mapping(bytes32 => bool) public nullifiers`
+     - `getLastRoot() external view returns (uint256)` and `isKnownRoot(uint256 root) public view returns (bool)` (**must explicitly return `false` when `root == 0`** so uninitialized ring-buffer slots can never match).
+   - **Double-Spend Mapping (Uniform `bytes32` Representation):**
+     - `mapping(bytes32 => bool) public nullifierSpent;`
+     - Enforces `uint256(nf) < SNARK_SCALAR_FIELD` and `uint256(cm) < SNARK_SCALAR_FIELD` before calling `verifier.verifyProof(...)`.
+   - **Emergency Pause Scope (`Pausable`):**
+     - `pause()` blocks new Shields and Private Transfers (`publicOutflow == 0`) only—**Unshields (`publicOutflow > 0`) are never blocked by `paused()`** so user funds can never be frozen by an admin key.
    - **External Data Struct (`ExtData`):**
      ```solidity
      struct ExtData {
-         address recipient;
-         int256 extAmount;        // > 0 deposit, < 0 withdraw, 0 transfer
-         address submitter;       // Relayer or user address (bound to msg.sender)
-         uint256 relayerTip;      // Paid in tUSD8 on unshield/deposit or out of fee
-         uint256 protocolFee;     // Paid in tUSD8 to feeCollector
-         uint256 deadline;        // Expiration timestamp
-         bytes32 encryptedNotesHash; // keccak256 of encrypted output notes archived by Data Endorser
+         address recipient;          // Public withdrawal recipient (address(0) if no outflow)
+         uint256 publicInflow;       // Public tUSD8 deposited from msg.sender
+         uint256 publicOutflow;      // Public tUSD8 withdrawn to recipient
+         address submitter;          // Must equal msg.sender (anti-front-running)
+         uint256 deadline;           // Expiration timestamp
+         bytes32 encryptedNotesHash; // keccak256(abi.encode(encryptedNotes[0], encryptedNotes[1]))
      }
      ```
-   - **`transact(Proof calldata proof, ExtData calldata extData, bytes[6] calldata attesterSigs)`:**
-     1. Check `!policy.paused`, `block.timestamp <= extData.deadline`, and `extData.deadline <= block.timestamp + policy.maxProofAge`.
-     2. Check `extData.submitter == msg.sender` (blocks front-running / relayer hijacking).
-     3. Verify `abs(extData.extAmount) <= policy.maxSingleTxAmount`.
-     4. Compute `expectedExtDataHash = uint256(keccak256(abi.encode(extData))) % SNARK_SCALAR_FIELD` and require `proof.extDataHash == expectedExtDataHash`.
-     5. Verify `isKnownRoot(proof.root)` and `!nullifiers[proof.inputNullifiers[0]]` and `!nullifiers[proof.inputNullifiers[1]]` (and `inputNullifiers[0] != inputNullifiers[1]`).
-     6. Verify `publicAmount` matches `extData.extAmount` (accounting for protocol fee / relayer tip conservation).
-     7. Verify `attesterRegistry.verifyAllAttesters(digest, attesterSigs)`.
-     8. Verify `verifier.verifyProof(proof.a, proof.b, proof.c, publicSignals)`.
-     9. Mark both `inputNullifiers` as spent, insert `outputCommitments[0]` and `outputCommitments[1]` into the Poseidon tree, execute `tUSD8` transfers via `SafeERC20` (`transferFrom` on Shield, `transfer` on Unshield/Fee/Tip), and emit `NewCommitment` (with `leafIndex`, `commitment`), `NewNullifier`, and `Transact`.
-
-5. **`PaymentRequests.sol`** *(lightweight helper for invoice/payment link verification)*
-   - Allows merchants/users to optionally register or settle payment requests on-chain with `requestId`, `payee`, `amount`, `mode (NORMAL | PRIVATE)`, `settled`, and `receiptHash` for verifiable invoice status.
-
----
-
-## 6. Off-Chain Infrastructure Specification (`services/`)
-
-All 8 off-chain microservices live in `services/` as a TypeScript monorepo (Fastify + `viem` + `better-sqlite3`), packaged with a root `docker-compose.yml` for one-command deployment and local orchestration.
-
-| Service | Port | Core Responsibility | Key Endpoints | Persistent Storage (Layer 4) |
-| :--- | :--- | :--- | :--- | :--- |
-| **`guardian-1`** | `4001` | Validates proof structure, deadline, and privacy rules; stores Shamir Share #1; signs EIP-712 digest | `POST /attest`<br/>`POST /audit/share`<br/>`GET /health` | `data/guardian1.db` (encrypted Shamir shares + audit logs) |
-| **`guardian-2`** | `4002` | Independent privacy/rule check; stores Shamir Share #2; signs EIP-712 digest | `POST /attest`<br/>`POST /audit/share`<br/>`GET /health` | `data/guardian2.db` |
-| **`guardian-3`** | `4003` | Independent privacy/rule check; stores Shamir Share #3; signs EIP-712 digest | `POST /attest`<br/>`POST /audit/share`<br/>`GET /health` | `data/guardian3.db` |
-| **`screener`** | `4004` | Checks sender/recipient/submitter against blocklist; enforces per-tx & rolling daily spend caps; rejects non-compliant tx before signing | `POST /attest`<br/>`GET /policy`<br/>`POST /policy/blocklist` (admin/demo) | `data/screener.db` (screening logs, spend counters, demo blocklist) |
-| **`fee-enclave`** | `4005` | Verifies `protocolFee` and `relayerTip` against on-chain `ProcessPolicy`; records fee escrow metadata; signs digest | `POST /attest`<br/>`GET /fees`<br/>`GET /health` | `data/fee-enclave.db` (escrow & fee ledger) |
-| **`data-endorser`** | `4006` | Computes `keccak256` of `encryptedNotes`, confirms match with `extData.encryptedNotesHash`, **archives blobs durably before signing** | `POST /attest`<br/>`GET /notes`<br/>`GET /notes/:commitment` | `data/data-endorser.db` (archived encrypted output note blobs) |
-| **`relayer`** | `4007` | Pays `tQDAY` gas on Aevum Testnet to submit private transfers & unshields; runs `eth_call` pre-flight check; manages sequential nonces & retries | `POST /relay`<br/>`GET /status/:txHash`<br/>`GET /info` (relayer address + fee) | `data/relayer.db` (submission queue, idempotency keys, tx receipts) |
-| **`indexer`** | `4008` | Polls/subscribes to `ShieldedPool` & `tUSD8` events on `https://rpc-test.qday.info`, rebuilds Poseidon Merkle tree mirror, joins archived notes from Data Endorser | `GET /merkle-path/:leafIndex`<br/>`GET /tree/state`<br/>`GET /notes`<br/>`GET /history/:address` | `data/indexer.db` (synced block cursor, Merkle nodes, joined notes, public/shielded history) |
-
-### Operational Guarantees
-- **Idempotency & Retries:** `relayer` keys requests by `keccak256(proof + extDataHash)` to prevent duplicate submissions on network timeouts; `indexer` handles RPC re-orgs/restarts cleanly via persisted `lastSyncedBlock`.
-- **Fail-Closed Compliance:** Attesters return structured JSON `{ approved: false, code, reason }` so the UI shows plain-language explanations (e.g., *"Screener blocked: amount exceeds 10,000 tUSD8 policy cap"*).
+   - **`transact(Proof calldata proof, ExtData calldata extData, bytes[2] calldata encryptedNotes)` Validation & Settlement Order:**
+     1. Check `(!paused() || extData.publicOutflow > 0)` (Unshields always permitted) and `block.timestamp <= extData.deadline`.
+     2. Check `extData.submitter == msg.sender`.
+     3. Check `(extData.publicInflow == 0 || extData.publicOutflow == 0)`, `extData.publicInflow <= type(uint64).max`, and `extData.publicOutflow <= type(uint64).max`.
+     4. Verify `nextIndex + 2 <= MAX_LEAVES` (`"Merkle tree full"`).
+     5. Verify `keccak256(abi.encode(encryptedNotes[0], encryptedNotes[1])) == extData.encryptedNotesHash` (guarantees the exact encrypted note bytes emitted in events match the proof's `extDataHash`).
+     6. Independently compute `expectedExtDataHash = uint256(keccak256(abi.encode(extData))) % SNARK_SCALAR_FIELD` and require `proof.extDataHash == expectedExtDataHash`.
+     7. Verify `isKnownRoot(proof.root)` (rejects `0` and expired roots) and `proof.root < SNARK_SCALAR_FIELD`.
+     8. Verify `proof.inputNullifiers[0] != proof.inputNullifiers[1]`, both `< SNARK_SCALAR_FIELD`, `!nullifierSpent[proof.inputNullifiers[0]]`, and `!nullifierSpent[proof.inputNullifiers[1]]`, plus `uint256(outputCommitments[0..1]) < SNARK_SCALAR_FIELD`.
+     9. Verify `proof.publicInflow == extData.publicInflow` and `proof.publicOutflow == extData.publicOutflow`.
+     10. Verify `verifier.verifyProof(...)` with all **9 public signals** (`[proof.root, extData.publicInflow, extData.publicOutflow, assetId, expectedExtDataHash, nf0, nf1, cm0, cm1]`).
+     11. Mark `nullifierSpent[nf0] = true` and `nullifierSpent[nf1] = true`; insert `outputCommitments[0]` and `outputCommitments[1]` into the Poseidon tree and push **1** updated root into `roots[512]`.
+     12. Settle `tUSD8` via `SafeERC20` (**zero fee deduction**):
+         - If `publicInflow > 0`: `tUSD8.safeTransferFrom(msg.sender, address(this), publicInflow)`.
+         - If `publicOutflow > 0`: require `extData.recipient != address(0)` and `tUSD8.safeTransfer(extData.recipient, publicOutflow)`.
+     13. Emit:
+         - `NewCommitment(bytes32 indexed commitment, uint32 indexed leafIndex, bytes encryptedNote)` for each of the 2 outputs.
+         - `NewNullifier(bytes32 indexed nullifier)` for each of the 2 inputs.
+         - `Transact(address indexed submitter, uint256 publicInflow, uint256 publicOutflow, uint32 firstLeafIndex)`.
 
 ---
 
-## 7. Frontend Application Specification (`web/`)
+## 7. Client-Side Event Sync & Frontend Specification (`web/`)
 
-### 7.1 Tech Stack & Design System Compliance
-Built on the existing `web/` project (`Next.js 16.4.6`, `React 19.3.0`, `Tailwind CSS 4.3.3`, `@hugeicons/react`, `lucide-react`):
-- **Additional Packages:** `wagmi`, `viem`, `@tanstack/react-query`, `snarkjs`, `qrcode.react`, `idb`.
-- **Brand & Assets (`web/AGENTS.md`):**
-  - Name: **Zebracat** — *"Your private payment partner."*
-  - Logo & Favicon: `web/public/logo.png` (and inspect `web/public/inspirations/` + `C:\Users\kusha\.gemini\antigravity\scratch\supercut-design-system` before styling).
-  - **Light & Dark Theme Support:** Navbar theme toggle; dark background strictly **total black (`#000000`)** or **ChatGPT dark (`#212121`)** unless specified by the referenced design system.
-  - **UI Craft Rules:** Clean open hierarchy with spacing/dividers (avoid wrapping every item in cards), no unnecessary eyebrows/sparkles/decorative dots/unrequested fade-in-on-scroll, real verifiable testnet stats only, clear plain-language status and error handling.
+Built on the existing `web/` scaffold (`Next.js 16.4.6`, `React 19.3.0`, `Tailwind CSS 4.3.3`, `@hugeicons/react`, `lucide-react`) + `wagmi`, `viem`, `@tanstack/react-query`, `snarkjs`, `poseidon-lite`, `@scure/base`, `qrcode.react`, `idb`, `@noble/curves`, `@noble/hashes`.
 
-### 7.2 Pages & User Flows
+### 7.1 Zero-Indexer Browser Sync Engine (`web/lib/sync.ts`)
+Zebracat implements **zero indexer servers**; instead, the browser performs the 6-step sync directly against `https://rpc-test.qday.info` (and `wss://rpc-test.qday.info` for live notifications). *(Day 1 includes a browser CORS & `eth_getLogs` max-range probe; if browser CORS is restricted on QDay's RPC, route client RPC calls through a thin stateless Next.js pass-through `web/app/api/rpc/route.ts` with zero database or server state.)*
+
+1. **Fetch `ShieldedPool` events via `eth_getLogs`:** Query `NewCommitment` and `NewNullifier` from `SHIELDED_POOL_DEPLOY_BLOCK` (or `max(deployBlock, lastSyncedBlock - 10)` reorg rewind window on incremental sync, chunked into safe block windows with automatic range-halving on RPC limit errors).
+2. **Download encrypted note payloads:** Extract `encryptedNote` directly from each `NewCommitment` log—no separate archive server or Data Endorser.
+3. **Attempt decryption locally:** Try recipient decryption with `encPrivKey` (X25519 ECDH) and sender outgoing decryption with `viewingKey`.
+4. **Reconstruct & verify notes:** Enforce `Poseidon4(amount, assetId, ownerPubKey, blinding) === commitment` (reject malformed notes as unspendable), verify `senderSig` if present (`Ed25519`), and reconcile spent status against `NewNullifier` events (or `nullifierSpent` reads).
+5. **Reconstruct Poseidon Merkle tree:** Append all `NewCommitment` leaves in `leafIndex` order into the local 20-level Poseidon tree (using identical `ZERO_VALUE` and 1-root-per-tx updates), assert `localRoot === await shieldedPool.getLastRoot()`, and generate Merkle authentication paths on demand when spending.
+6. **Persist to Namespaced IndexedDB & Handle `accountsChanged`:** Store decrypted notes and spent tracking in **IndexedDB** namespaced by `ownerPubKey` (encrypted under `backupEncKey`), while storing the shared public Merkle tree leaves & `lastSyncedBlock` globally keyed by `(chainId, shieldedPoolAddress)`. On MetaMask `accountsChanged`, wipe in-memory derived keys immediately and switch to the active account's namespace.
+7. **2-in-2-out Coin Selection & Note Consolidation (`web/lib/notes.ts`):** When spending `amount`: (a) pick the smallest single unspent note `>= amount`; (b) else pick 2 unspent notes summing `>= amount`; (c) if `amount` exceeds the sum of the 2 largest unspent notes (but `<=` total shielded balance), display `"Max single-tx sendable (top 2 notes): X tUSD8"` and offer a 1-click **"Merge Notes"** self-transfer (2 notes → 1 consolidated note).
+
+### 7.2 Design & `web/AGENTS.md` Compliance
+- **Identity:** **Zebracat** — *"Your private payment partner."*
+- **Assets:** `web/public/logo.png` for navbar logo & favicon; inspect `web/public/inspirations/` and `C:\Users\kusha\.gemini\antigravity\scratch\supercut-design-system` before UI implementation.
+- **Themes:** Light and Dark mode toggle in the navbar (dark background strictly `#000000` or `#212121` unless specified by the design system).
+- **UI Discipline:** Open typography/spacing hierarchy (avoid boxing everything in cards), no decorative dots/sparkles/eyebrows/fake stats, plain-language errors, responsive desktop/mobile layout.
+- **Landing Page vs. App Routing:** Keep **`/` as the Landing Page** (`hero-section`, updated `architecture-section` & `interactive-walkthrough`, replaced/removed `modes-section` focusing strictly on **Shield**, **Private Transfer**, and **Unshield**, `network-section`, `footer`) with a primary **"Launch App"** CTA to **`/app`**. Update copy/diagrams to reflect the v3 zero-server private-only architecture (`EIP-191` deterministic recovery, `tQDAY` direct gas, `0` protocol fee, `eth_getLogs` + IndexedDB, and Verified Sender notes).
+
+### 7.3 Pages & User Flows
 | Route | Purpose | Key Features |
 | :--- | :--- | :--- |
-| **`/` (Dashboard)** | Account overview & quick actions | Dual balance readout (**Public `tUSD8`** vs **Shielded `tUSD8`**), one-click **Add/Switch QDay Aevum (`44005`)**, Faucet quick-link (`tQDAY` + `tUSD8`), `@handle` registration (`UserRegistry` Confirmation of Payee), recent activity feed. |
-| **`/send` (Send & Shield)** | Unified Normal & Private payments | Mode switcher: **Normal Send** (direct `tUSD8` transfer + `@handle` Confirmation of Payee) vs **Shield** (Public → Pool) vs **Private Transfer** (Pool → Pool via Relayer) vs **Unshield** (Pool → Public). Includes a **Live Attestation & Proof Stepper**: *Deriving Keys → Generating Groth16 Proof → Guardian 1/2/3 → Screener → Fee Enclave → Data Endorser Archived → Relayer Submitted → Aevum Explorer Tx Link*. |
-| **`/receive` (Receive & Links)** | QR codes & Payment Requests | Toggle Public Address QR vs Shielded Identity QR; create Payment Request with amount, mode (`Normal` or `Private`), and memo; copy shareable `/pay?...` link. |
-| **`/pay` (Payment Checkout)** | Shareable Payment Link landing page | Parses query params (`to`, `amount`, `mode`, `memo`, `requestId`), runs Confirmation of Payee lookup against `UserRegistry`, and lets the payer settle in one flow (Normal or Private `tUSD8`). |
-| **`/activity` (Transaction History)** | Unified Ledger | Combined feed of public `tUSD8` transfers (from Indexer) and locally decrypted private notes (with Shielded badge, note commitment/nullifier proof receipt, and Explorer links). |
-| **`/compliance` (Safety, Trust & Controls)** | Guardrails & Selective Disclosure | 1) **Viewing Key Management:** Export/copy tx or account viewing key. 2) **3-Guardian Selective Disclosure Demo:** Request Shamir shares from Guardians 1–3 to reconstruct and audit a private tx receipt. 3) **Screener Policy & Spend Caps:** View active limits and run a live policy check (demonstrating a rejected/blocked transaction). 4) **Session & Key Controls:** Clear local IndexedDB cache / revoke active shielded session. |
+| **`/` (Landing Page)** | Product overview & architecture | Interactive 2-layer architecture & Shield/Transfer/Unshield walkthrough with primary **"Launch App"** CTA to `/app`. |
+| **`/app` (Wallet Dashboard)** | Shielded balance & onboarding | **Shielded `tUSD8`** balance (alongside wallet `tUSD8` available to shield & `tQDAY` gas balance), one-click **Add/Switch QDay Aevum (`44005`)**, Faucet quick-link, 1-click MetaMask EIP-191 Shielded Identity unlock/recovery, live `eth_getLogs` sync progress indicator, recent shielded activity. |
+| **`/send` (Shield, Send & Unshield)** | Private payment flows | **Shield** (Wallet → Pool, checking `tUSD8.allowance()` and prompting `tUSD8.approve()` when needed), **Private Transfer** (Pool → Pool to `zc1...` with optional Verified Sender signature), **Merge Notes** (1-click 2-to-1 note consolidation when needed), and **Unshield** (Pool → Wallet). Shows `0` Zebracat fee, runs mandatory sender pre-submission note verification, generates Groth16 proof in Web Worker `zk.worker.ts`, submits via MetaMask (`tQDAY` gas), and links to Aevum Explorer. |
+| **`/receive` (Receive & Links)** | Shielded QR & Payment Links | Displays **Shielded `zc1...` QR** + Identity Fingerprint; generates stateless shareable private payment links (`/pay?shielded=zc1...&amount=...&memo=...`). |
+| **`/pay` (Private Payment Checkout)** | Stateless Link Settlement | Parses URL params (`shielded`, `amount`, `memo`) and settles directly via Private Transfer inside `ShieldedPool.sol`. |
+| **`/activity` (Shielded History)** | Private Ledger | Locally decrypted Shielded incoming/outgoing notes plus Shield/Unshield activity showing **Verified Sender (`zc1...`)** badges, memos, and spendable/spent status (malformed notes are rejected). |
+| **`/verify` (Recovery, Viewing Bundle & Receipts)** | Identity Recovery & Selective Disclosure | 1) **Zero-Server MetaMask Recovery:** Wipe local IndexedDB cache and regenerate the identical `zc1...` identity + full shielded history via EIP-191 signature + `eth_getLogs` rescan. 2) **Encrypted JSON Backup Fallback:** Export/import encrypted JSON backup for non-deterministic wallets. 3) **Read-Only Viewing Bundle Export (`{ ownerPubKey, encPrivKey, viewingKey }`):** Decrypt incoming & outgoing notes with zero spend power. 4) **Verifiable Payment Receipts:** Export a receipt and independently verify `NewCommitment` existence on `ShieldedPool.sol` via `eth_getLogs` (`commitment` filter) + `Poseidon4(note) == commitment` + `Ed25519` `senderSig`. |
 
 ---
 
@@ -357,106 +430,106 @@ Built on the existing `web/` project (`Next.js 16.4.6`, `React 19.3.0`, `Tailwin
 e:\Codes\Zebracat\
 ├── circuits/
 │   ├── package.json
-│   ├── transact.circom              # 2-in-2-out Join-Split Groth16 circuit (DEPTH=20)
+│   ├── transact.circom              # Zero-fee 2-in-2-out Join-Split (DEPTH=20, 9 public signals)
 │   ├── scripts/
-│   │   ├── build_circuits.sh        # Compile + Powers of Tau + zkey + export Solidity verifier
-│   │   └── test_circuits.ts         # Witness & Groth16 proof unit tests
-│   └── build/                       # Generated wasm, r1cs, zkey, verification_key.json
+│   │   ├── build_circuits.ts        # Cross-platform compile + pot15 setup + export Groth16Verifier.sol
+│   │   ├── poseidon_vectors.ts      # Cross-language Poseidon test-vector generator
+│   │   └── test_circuits.ts         # Witness, disabled-slot, assetId, zero-fee & Groth16 proof tests
+│   └── build/                       # wasm, r1cs, zkey, verification_key.json
 ├── contracts/
 │   ├── package.json
-│   ├── hardhat.config.ts            # Configured for QDay Aevum Testnet (chainId 44005)
+│   ├── hardhat.config.ts            # QDay Aevum Testnet (44005, https://rpc-test.qday.info)
 │   ├── src/
-│   │   ├── AttesterRegistry.sol     # 6 attester roles, ProcessPolicy, EIP-712 verification
-│   │   ├── Groth16Verifier.sol      # Generated BN254 Groth16 verifier
-│   │   ├── ShieldedPool.sol         # Incremental Poseidon tree (512 roots), nullifiers, transact()
-│   │   ├── UserRegistry.sol         # @handle + shieldedPubKey + encryptionPubKey (CoP)
-│   │   └── PaymentRequests.sol      # Verifiable payment request / invoice receipts
+│   │   ├── Groth16Verifier.sol      # Generated BN254 verifier (9 public signals)
+│   │   └── ShieldedPool.sol         # PoseidonT3 tree (512 roots), nullifierSpent, event ciphertexts
 │   ├── test/
-│   │   └── ShieldedPool.test.ts     # Deposit, private transfer, withdraw, security/revert tests
+│   │   ├── PoseidonParity.test.ts   # Asserts Solidity PoseidonT3 == circomlibjs & poseidon-lite
+│   │   └── ShieldedPool.test.ts     # Shield/Transfer/Unshield, isKnownRoot(0), encryptedNotesHash, gas
 │   └── scripts/
-│       ├── deploy.ts                # Deploy & configure all contracts on Aevum Testnet
-│       └── smoke_testnet.ts         # Live Aevum E2E smoke test with real tUSD8
-├── services/
-│   ├── package.json
-│   ├── shared/                      # Shared EIP-712 types, Shamir SSS, Poseidon, viem client
-│   ├── guardian/                    # Parameterized Guardian server (run as guardian-1, 2, 3)
-│   ├── screener/                    # Blocklist & spend-limit attester (:4004)
-│   ├── fee-enclave/                 # Fee verification & escrow attester (:4005)
-│   ├── data-endorser/               # Encrypted note archive & attester (:4006)
-│   ├── relayer/                     # Gasless Aevum tx submitter (:4007)
-│   ├── indexer/                     # Event listener, Merkle mirror & history API (:4008)
-│   └── scripts/
-│       └── test_e2e.ts              # Full 6-attester + Relayer + Indexer integration test
+│       ├── deploy.ts                # Deploy Groth16Verifier + ShieldedPool on Aevum Testnet
+│       └── smoke_testnet.ts         # Live Shield -> Transfer -> Unshield on Chain 44005
 ├── web/
-│   ├── app/                         # Next.js 16 App Router (/, /send, /receive, /pay, /activity, /compliance)
-│   ├── components/                  # Theme toggle, WalletButton, AttesterStepper, QR, Nav
+│   ├── app/                         # Next.js 16 App Router (/, /app, /send, /receive, /pay, /activity, /verify)
+│   │   └── api/rpc/route.ts         # Optional stateless RPC pass-through (only if QDay RPC lacks CORS)
+│   ├── components/                  # ThemeToggle, WalletButton, SyncStatus, QR, Nav, updated landing sections
 │   ├── lib/
-│   │   ├── chains.ts                # QDay Aevum Testnet (44005) + tUSD8 ABI/address
-│   │   ├── zk.ts                    # Browser snarkjs proof generation & key derivation
-│   │   ├── crypto.ts                # X25519 ECDH + AES-256-GCM + Shamir split/combine
-│   │   └── store.ts                 # IndexedDB encrypted note cache
+│   │   ├── wagmi.ts                 # QDay Aevum (44005) + tUSD8 & ShieldedPool ABIs/addresses
+│   │   ├── keys.ts                  # EIP-191 recovery, HKDF-SHA256 subkeys, @scure/base zc1... encoding
+│   │   ├── crypto.ts                # X25519 padded note encryption, Viewing Bundle, Ed25519 senderSig
+│   │   ├── merkle.ts                # Local 20-level Poseidon Merkle tree (poseidon-lite, ZERO_VALUE)
+│   │   ├── sync.ts                  # Chunked eth_getLogs scanner, trial decryption & root parity check
+│   │   ├── notes.ts                 # 2-in-2-out coin selection & Merge Notes builder
+│   │   ├── zk.ts                    # Main-thread wrapper + sender pre-submission & Poseidon4 verification
+│   │   ├── zk.worker.ts             # Web Worker running snarkjs.groth16.fullProve off main thread
+│   │   └── vault.ts                 # Owner-namespaced AES-256-GCM IndexedDB + JSON backup/restore
 │   └── public/
 │       ├── logo.png
 │       ├── inspirations/
 │       └── zk/                      # transact.wasm & transact_final.zkey
-├── docker-compose.yml               # Runs all 8 off-chain services + persistent volumes
 ├── .env.example                     # Safe template (never commit .env or private keys)
-├── plan.md                          # This full execution plan
+├── plan.md                          # This v3 zero-infrastructure master plan
 └── README.md                        # Turnkey documentation & submission guide
 ```
 
 ---
 
-## 9. 10-Day Execution Roadmap (Dec 1 – Dec 11, 2026)
+## 9. Realistic 3-Milestone 9-Day Roadmap (Dec 2 – Dec 11, 2026)
 
-| Day | Date | Milestones & Deliverables | Exit Criteria |
-| :--- | :--- | :--- | :--- |
-| **Day 1** | Dec 1 | Finalize `plan.md`; set up `circuits/`, `contracts/`, and `services/` workspaces; verify wallet funded on Aevum Testnet (`tQDAY` + `tUSD8` from faucet); inspect `web/public/inspirations/` and `supercut-design-system` tokens. | Funded deployer/relayer wallets on Chain `44005`; `plan.md` complete; Hardhat compiles hello-world against Aevum RPC. |
-| **Day 2** | Dec 2 | Write `transact.circom` (2-in-2-out Join-Split, `DEPTH=20`); run Circom compilation + `pot16` Groth16 setup; export `Groth16Verifier.sol` and `web/public/zk/` artifacts. | `test_circuits.ts` passes Shield, Private Transfer, and Unshield proof generation & verification locally. |
-| **Day 3** | Dec 3 | Implement `AttesterRegistry.sol`, `UserRegistry.sol`, `ShieldedPool.sol`, `PaymentRequests.sol`; write comprehensive Hardhat unit tests. | All tests pass: valid Shield/Transfer/Unshield, double-spend nullifier revert, <6 attester sigs revert, expired deadline revert, wrong submitter front-run revert. |
-| **Day 4** | Dec 4 | Deploy all contracts to **QDay Aevum Testnet (`44005`)**; verify/record addresses; run live `smoke_testnet.ts` using real `tUSD8`. | Confirmed Aevum Explorer links for deployed contracts and at least 1 Shield, 1 Transfer, and 1 Unshield tx on testnet. |
-| **Day 5** | Dec 5 | Implement `services/shared` + the 6 Attester services (`guardian-1/2/3`, `screener`, `fee-enclave`, `data-endorser`) with SQLite persistence & Shamir viewing-key shares. | Parallel attestation request signs EIP-712 digest in <1s; Data Endorser rejects mismatching note hashes; Screener blocks over-limit tx. |
-| **Day 6** | Dec 6 | Implement `relayer` (`:4007`) and `indexer` (`:4008`); wire `docker-compose.yml`; run full automated backend E2E test against Aevum Testnet. | `docker compose up` launches all 8 services cleanly; automated script executes gasless private transfer end-to-end on Chain `44005`. |
-| **Day 7** | Dec 7 | Build Zebracat Frontend Core (`web/`): `wagmi`/`viem` Aevum chain config, Light/Dark theme system (`web/AGENTS.md` compliant), Navbar with `logo.png`, Dashboard (`/`), Normal `tUSD8` Send (`/send`), QR Receive (`/receive`), and Payment Links (`/pay`). | Normal `tUSD8` payments, QR codes, `@handle` Confirmation of Payee, and `/pay` links work end-to-end on Aevum Testnet. |
-| **Day 8** | Dec 8 | Build Private Payments UI: client-side `snarkjs` proving, IndexedDB note sync, Live 6-Attester Progress Stepper, Activity Ledger (`/activity`), and Compliance Console (`/compliance` with Viewing Key audit & Screener policy demo). | Full browser flow works end-to-end: Shield → Private Transfer via Relayer → Recipient Decrypt → Guardian Audit → Unshield. |
-| **Day 9** | Dec 9 | UX polish (mobile layout, plain-language errors, loading states, retry/idempotency checks); deploy live frontend + Dockerized services; complete full QA pass on Aevum Testnet. | Zero console/build errors; live public demo URL functional from a fresh browser session. |
-| **Day 10** | Dec 10–11 | Write turnkey `README.md` (Mermaid diagrams, contract addresses, setup guide, API reference, security & roadmap); record 3–5 min public demo video; audit git history for secrets; **submit early on DoraHacks before Dec 11, 08:00 UTC**. | Submission confirmed on `dorahacks.io/hackathon/qday` with public repo, live deployment, and no-login demo video. |
+### Milestone 1 — ZK Circuit & 2-Contract Protocol on QDay Aevum (Days 1–3 · Dec 2–4)
+*Focus: Lock cryptography, prove circuit/Solidity parity, and settle real zero-fee `tUSD8` on Aevum Testnet.*
+- **Day 1 (Dec 2):** Fund deployer/test wallets on Chain `44005` (`tQDAY` + `tUSD8` via faucet). Probe `https://rpc-test.qday.info` for browser **CORS** and max `eth_getLogs` block range. Initialize `circuits/` and `contracts/` workspaces. **Generate and lock cross-language Poseidon test vectors** (`circomlib` ↔ `circomlibjs` ↔ `poseidon-lite` ↔ `poseidon-solidity` `PoseidonT3`) and lock `ZERO_VALUE`.
+- **Day 2 (Dec 3):** Implement zero-fee `transact.circom` (`DEPTH = 20`, 9 public signals incl. `assetId` & `extDataHash`, `extDataHashSquare` constraint, collision-free dummy input slots). Run **`pot15`** Groth16 setup via `build_circuits.ts`, export `Groth16Verifier.sol` and `web/public/zk/` artifacts, and pass `test_circuits.ts` (Shield, Transfer, Unshield, value-conservation mismatch fail, `assetId` mismatch fail, 64-bit overflow fail, `extDataHash` tamper fail, repeated dummy-input nullifier uniqueness).
+- **Day 3 (Dec 4):** Implement `ShieldedPool.sol` (`PoseidonT3` only, `ZERO_VALUE`, `isKnownRoot(0) == false`, `nullifierSpent`, `Pausable` keeping `publicOutflow > 0` open, 512-root ring buffer, `encryptedNotesHash` check, `NewCommitment` ciphertext emission). Pass full Hardhat test suite and deploy `Groth16Verifier.sol` + `ShieldedPool.sol` to **QDay Aevum Testnet (`44005`)**, running `smoke_testnet.ts` (live `tUSD8.approve()` + Shield → Private Transfer → Unshield with real `tUSD8`).
+
+### Milestone 2 — Browser Crypto, `eth_getLogs` Sync & IndexedDB Engine (Days 4–6 · Dec 5–7)
+*Focus: Ship the complete zero-server client library and prove deterministic recovery + sender verification end-to-end against live Chain `44005`.*
+- **Day 4 (Dec 5):** Implement `web/lib/keys.ts` (EIP-191 fixed recovery signature → `HKDF-SHA256` subkeys + `@scure/base` Extended Bech32m `zc1...` with `limit = 256` + Identity Fingerprint) and `web/lib/crypto.ts` (X25519 + AES-256-GCM 384-byte padded note encryption, dual-wrap for Viewing Bundle, Ed25519 `senderSig` sign/verify bound to `C`, `chainId`, and `shieldedPoolAddress`).
+- **Day 5 (Dec 6):** Implement `web/lib/merkle.ts` (`poseidon-lite` + `ZERO_VALUE`), `web/lib/sync.ts` (chunked `eth_getLogs` with reorg rewind & range-halving, trial decryption, `Poseidon4` verification, local root parity check), `web/lib/notes.ts` (2-in-2-out coin selection & Merge Notes), `web/lib/zk.worker.ts` + `zk.ts` (off-thread `snarkjs` + sender pre-submission check), and `web/lib/vault.ts` (`ownerPubKey`-namespaced encrypted IndexedDB + `accountsChanged` clearing + JSON backup).
+- **Day 6 (Dec 7):** Run live E2E verification against `ShieldedPool.sol` on Chain `44005`: Alice Shields `tUSD8` → sends Private Transfer with `senderSig` to Bob → Bob syncs via `eth_getLogs`, validates `Poseidon4(note) === onChainCommitment`, verifies Alice's `zc1...` signature, wipes IndexedDB, recovers identically via MetaMask EIP-191 + rescan, and Unshields.
+
+### Milestone 3 — Private Wallet UI, Verification Tools, Docs & Demo (Days 7–9 · Dec 8–10; Submit Early Before Dec 11 08:00 UTC)
+*Focus: Ship a clean, dependable private-only wallet UI, interactive recovery/receipt verification, turnkey docs, and demo video.*
+- **Day 7 (Dec 8):** Keep `/` as Landing Page and update landing components (`architecture-section.tsx`, `interactive-walkthrough.tsx`, and replace/remove `modes-section.tsx` for private-only Shield/Transfer/Unshield) to v3 with **"Launch App"** CTA to `/app`; build Wallet Dashboard (`/app`), Shielded QR Receive (`/receive`), and stateless `/pay?shielded=...` checkout links (`web/AGENTS.md` + `supercut-design-system`).
+- **Day 8 (Dec 9):** Wire Private Flows (`/send` Shield with `tUSD8.approve()`, Private Transfer, Merge Notes, Unshield with 0% fee & sender pre-submission check), Shielded Activity ledger (`/activity` with **Verified Sender** badges), and `/verify` (MetaMask EIP-191 wipe & recovery demo, JSON backup, Read-Only Viewing Bundle export, `eth_getLogs` Payment Receipt verifier). Run full manual QA on Chain `44005`.
+- **Day 9 (Dec 10 – morning Dec 11):** Write turnkey `README.md` (2-layer architecture diagrams, deployed Aevum addresses, setup instructions, security model & honest limitations), record 3–5 min public demo video (no login required), audit git history for any `.env`/keys, and **submit early on DoraHacks well before Dec 11, 08:00 UTC**.
 
 ---
 
-## 10. Testing, Verification & Demo Day Script
+## 10. Testing, Verification & 4-Minute Demo Day Script
 
 ### 10.1 Automated Verification Checklist
-- **Circuits:** `npm test` in `circuits/` — verifies valid witness + Groth16 proof for Shield, Transfer, Unshield, and rejects invalid Merkle roots, negative/overflow amounts, and mismatched `extDataHash`.
-- **Contracts:** `npx hardhat test` in `contracts/` — covers Merkle tree frontier/512-root ring buffer wrap-around, 6-of-6 EIP-712 signature checks, nullifier double-spend prevention, relayer binding, and fee/tip math.
-- **Services:** `npm run test:e2e` in `services/` — spins up all 8 services, tests parallel 6/6 attestation, Screener rejection, Data Endorser persistence-before-signing, Relayer submission, and Indexer Merkle sync.
-- **Frontend:** `npm run lint` and `npm run build` in `web/` pass cleanly with zero TypeScript or ESLint errors.
+- **Circuits (`circuits/`):** `npm test` — Shield, Private Transfer, Unshield, value-conservation mismatch failure, `assetId` mismatch failure, `publicInflow * publicOutflow != 0` failure, 64-bit overflow failure, `extDataHash` tampering failure, and repeated dummy-input nullifier uniqueness (fresh `inSpendingKey[i]`, `inBlinding[i]`, `inPathIndices[i]`).
+- **Contracts (`contracts/`):** `npx hardhat test` — Poseidon parity (`PoseidonT3` == `circomlibjs` == `poseidon-lite`), constructor empty-tree root parity, `isKnownRoot(0) == false`, `encryptedNotesHash` tampering revert, proof-reuse / malleability revert (mutating `extData.recipient`, `submitter`, `deadline`, or `encryptedNotesHash` without re-proving), zero-fee balance conservation (`tUSD8` pool delta matches `publicInflow - publicOutflow`), repeated dummy-input transactions with zero collisions, 1-root-per-tx 512-root ring buffer wrap-around & stale-root revert, `Pausable` blocking Shield/Transfer while allowing Unshield (`publicOutflow > 0`), `nullifierSpent` double-spend revert, and gas report on `transact()` (including event ciphertext calldata/log cost).
+- **Frontend (`web/`):** `npm run lint` and `npm run build` pass with zero errors; automated unit/E2E checks for deterministic EIP-191 key regeneration, `ownerPubKey` IndexedDB isolation on `accountsChanged`, uniform 384-byte encrypted note padding, sender pre-submission note decryption & `Poseidon4` verification, Ed25519 `senderSig` valid vs. tampered rejection, malformed-note rejection on recipient sync, 2-in-2-out coin selection & **Merge Notes**, Viewing Bundle decryption, IndexedDB wipe → EIP-191 recovery rescan, and Payment Receipt `eth_getLogs` verification.
 
 ### 10.2 4-Minute Demo Day Script (Top 5 Finalist Live Call)
-1. **0:00–0:40 — Problem & Architecture:** Why public stablecoin payments expose payroll, vendor invoices, and treasury balances — and how Zebracat adapts Nimbus Privacy's 6-attester shielded pool natively onto QDay Aevum.
-2. **0:40–1:25 — Normal `tUSD8` Payment + Payment Link:** Connect MetaMask (Chain `44005`), generate a QR/payment link on `/receive`, open `/pay`, verify `@handle` via `UserRegistry` Confirmation of Payee, and send `tUSD8`.
-3. **1:25–2:30 — Shield & Gasless Private Transfer:** Shield `tUSD8` into `ShieldedPool`, then send a Private Transfer to Bob. Show the **Live 6-Attester Progress Tracker** (Groth16 Proof → Guardians 1/2/3 → Screener → Fee Enclave → Data Endorser Archived → Relayer Submitted) and open the resulting transaction on `explorer-test.qday.info` showing **zero readable amount or recipient on-chain**.
-4. **2:30–3:25 — Safety, Trust & Controls (`/compliance`):**
-   - Trigger a transaction above the Screener's policy cap → show **live Screener refusal**.
-   - Combine Shamir shares from Guardians 1–3 to reconstruct the transaction's Viewing Key and audit the encrypted receipt.
-5. **3:25–4:00 — Unshield & Mainnet Roadmap:** Unshield Bob's `tUSD8` back to a fresh public wallet and summarize the path to QDay mainnet (Nitro enclaves + ERC-4337 `tUSD8` Paymaster + post-quantum upgrades).
+1. **0:00–0:40 — Problem & Zero-Server Architecture:** Show Landing Page (`/`), explain why transparent stablecoins leak payroll, vendor, and treasury data—and how Zebracat adapts Nimbus Privacy natively onto QDay Aevum with **zero backend servers** (no Relayer, no Indexer, no Guardians), `0` protocol fee, and decoupled `zc1...` identities. Click **Launch App** → `/app`.
+2. **0:40–1:30 — Connect MetaMask (`44005`), 1-Click EIP-191 Unlock & Shield `tUSD8`:** Connect MetaMask on Aevum Testnet, sign the fixed EIP-191 message to derive Alice's `zc1...` identity locally, approve `tUSD8.approve()`, and Shield `tUSD8` into `ShieldedPool.sol` (`0` protocol fee, direct `tQDAY` gas).
+3. **1:30–2:25 — Stateless Shielded Link & Private Transfer:** Generate Bob's `zc1...` QR / stateless `/pay?shielded=zc1...` link on `/receive`, open `/pay`, and send a Private Transfer with Verified Sender attribution enabled (`0` Zebracat fee). Open the tx on `explorer-test.qday.info` showing **no readable recipient, shielded amount, or sender `zc1...` on-chain—only commitments, nullifiers, and uniform encrypted event bytes**.
+4. **2:25–3:25 — Bob's `eth_getLogs` Sync, Sender Verification, Receipt & Instant Recovery (`/activity` & `/verify`):**
+   - Switch MetaMask to Bob (`accountsChanged` switches IndexedDB namespace cleanly): `eth_getLogs` scans the event, verifies `Poseidon4(note) === onChainCommitment`, validates `senderSig`, and displays **Verified Sender: Alice (`zc1...`)**.
+   - Export a **Payment Receipt** and verify it on `/verify` against `ShieldedPool.sol` via `eth_getLogs`.
+   - Wipe Bob's local IndexedDB store, click **Recover with MetaMask**, sign the same EIP-191 message, and watch the exact `zc1...` identity and full shielded balance restore purely from on-chain events.
+5. **3:25–4:00 — Unshield & Mainnet Roadmap:** Unshield Bob's `tUSD8` to a fresh `0x...` wallet and summarize QDay Mainnet upgrades (ERC-4337 `tUSD8` Paymasters for gasless UX without centralized relayers, ML-KEM-768 / `qday-pqc-sdk` post-quantum note encryption, and in-circuit verifiable encryption).
 
 ---
 
-## 11. Security, Known Limitations & Mainnet Roadmap
+## 11. Security, Honest Limitations & Mainnet Roadmap
 
-### 11.1 Known Hackathon Scope Constraints (Documented Transparently)
-1. **Trusted Setup:** Uses a local Powers of Tau (`pot16`) + single contributor for testnet demonstration; production requires a multi-party ceremony.
-2. **Enclave Attestation:** Guardians 1–3 run as isolated Docker containers with Shamir key sharding rather than live AWS Nitro hardware enclaves; `AttesterRegistry.sol` includes the interface hooks for on-chain AWS Nitro COSE/P-384 attestation verification on mainnet.
-3. **Anonymity Set:** Privacy guarantees scale with pool adoption and uniform denomination/activity on Aevum Testnet.
-4. **Availability Dependency:** Like Nimbus Privacy, recipients rely on the Data Endorser + Indexer to retrieve encrypted note blobs (mitigated by client-side local backup exports in `/compliance`).
+### 11.1 Documented Scope & Honest Limitations
+1. **Direct MetaMask Gas-Payer Visibility (`msg.sender`):** Eliminating the Relayer means the user's MetaMask address pays `tQDAY` gas directly on `ShieldedPool.transact(...)`. While shielded amounts, UTXO graph links, recipient `zc1...`, memo, and sender `zc1...` remain completely hidden, the transaction's gas-paying EOA is visible on-chain (using a separate fresh `tQDAY` gas account mitigates linkage on testnet; ERC-4337 Paymasters solve this on mainnet).
+2. **Client-Side `eth_getLogs` Scanning Scalability:** Scanning all `ShieldedPool` events directly in the browser works cleanly for testnet volumes and incremental IndexedDB caching, but large-scale pools can hit RPC rate limits or initial sync latency.
+3. **EIP-191 Deterministic Signature Caveat:** Deterministic key recovery assumes an RFC 6979-compatible EOA signer (such as MetaMask). Smart-contract wallets or non-deterministic signers should use the **encrypted JSON backup** export/import on `/verify`.
+4. **Off-Chain Note Encryption Trust Boundary:** `ShieldedPool.sol` binds `encryptedNotesHash` to the Groth16 proof so event ciphertexts cannot be swapped by third parties, but does not verify inside the SNARK that the plaintext matches the commitment. Sender pre-submission self-verification prevents honest sender bugs, and recipients strictly enforce `Poseidon4(decryptedNote) === onChainCommitment` before treating any note as spendable.
+5. **Spent-Status Privacy in Read-Only Viewing Bundles & Emergency Pause Scope:** Exporting a **Viewing Bundle** (`{ ownerPubKey, encPrivKey, viewingKey }`) reveals incoming and outgoing note contents without revealing `spendingKey` (so an auditor cannot spend funds, nor compute nullifiers unless nullifiers are shared separately). `ShieldedPool.sol` `Ownable`/`Pausable` is restricted strictly to pausing new Shields/Transfers—Unshields (`publicOutflow > 0`) remain permanently open.
+6. **Single-Contributor Testnet Setup:** Uses a single-contributor `pot15` setup documented strictly for Aevum Testnet.
 
 ### 11.2 Mainnet Roadmap (QDay Q1 2027)
-- **Hardware Enclaves:** Deploy Guardians 1–3 and Fee Enclave inside AWS Nitro Enclaves with on-chain P-384 / COSE quote verification in `AttesterRegistry.sol`.
-- **QDay Native Account Abstraction:** Integrate QDay's **ERC-4337 Smart Accounts** and **Stablecoin Paymaster** so users pay gas directly in `tUSD8`/`USD8` without needing a separate relayer tip or `tQDAY`.
-- **Agentic Private Payments (x402 + Session Keys):** Combine Zebracat's Screener spend-caps with QDay's scoped agent wallets and HTTP `402` facilitator for privacy-preserving AI agent commerce.
-- **Post-Quantum Hardening:** Upgrade client-side encryption and off-chain attester channels to leverage QDay's post-quantum primitives (`qday-pqc-sdk`) ahead of mainnet launch.
-- **External Audits:** Formal verification of `transact.circom` constraints and third-party audit of `ShieldedPool.sol`.
+- **QDay Native ERC-4337 `tUSD8` Paymaster:** Enable gasless private transfers paid in `tUSD8` via Account Abstraction—removing `msg.sender` gas-payer leakage without introducing a centralized Relayer.
+- **Post-Quantum Note Encryption (`ML-KEM-768` / `qday-pqc-sdk`):** Upgrade X25519 note wrapping to **ML-KEM-768** (matching Nimbus Privacy's post-quantum note encryption) alongside QDay's `qday-pqc-sdk` ahead of Q1 2027 mainnet launch.
+- **In-Circuit Verifiable Encryption:** Upgrade `transact.circom` to perform BabyJubJub ECDH + Poseidon duplex AEAD inside the SNARK so the proof mathematically guarantees recipient note recoverability.
+- **Optional Privacy Pools ZK Compliance:** Add opt-in association-set membership/non-membership proofs for institutional/regulated flows without centralized Screener or Guardian servers.
+- **Multi-Party Trusted Setup & Optional Snapshot Sync:** Run a multi-party Groth16 ceremony and optionally offer verifiable static Merkle snapshots (verified against `getLastRoot()`) for instant mobile onboarding.
 
 ---
 
@@ -464,7 +537,7 @@ e:\Codes\Zebracat\
 - [ ] Submitted on `https://dorahacks.io/hackathon/qday/detail` **well before Dec 11, 2026 — 08:00 UTC (13:30 IST)**
 - [ ] GitHub repository is **public** and opens cleanly in a logged-out browser
 - [ ] Zero private keys, `.env` files, or API keys in repository or git commit history
-- [ ] `README.md` allows a stranger to install, configure, and run the project cleanly
+- [ ] `README.md` lets a stranger install, configure, and run the project cleanly
 - [ ] Smart contracts and app are deployed on **official QDay Aevum Testnet (`44005`)** using official `tUSD8` (`0x456569838f1d43009A91ebA4263147Afd7233483`)
 - [ ] Demo video link is public and works without login
 - [ ] All team members are listed and registered on DoraHacks
