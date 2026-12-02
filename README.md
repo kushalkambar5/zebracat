@@ -19,7 +19,7 @@
 
 ---
 
-Zebracat adapts **Nimbus Privacy** (`nimbusprivacy.xyz`) natively onto EVM for the [Aevum Builder Challenge #1](https://qday.io/builder-challenge) ([DoraHacks](https://dorahacks.io/hackathon/qday/detail)). Every operation runs directly between the user's browser and immutable Solidity contracts on QDay Aevum — with **zero backend servers** (no Relayer, Indexer, Guardian, or Screener enclaves) and **`0` protocol fees**.
+Zebracat is a zero-infrastructure, private-only `tUSD8` stablecoin payment application built natively on EVM for the [Aevum Builder Challenge #1](https://qday.io/builder-challenge) ([DoraHacks](https://dorahacks.io/hackathon/qday/detail)). Every operation runs directly between the user's browser and immutable Solidity contracts on QDay Aevum — with **zero backend servers** (no Relayer, Indexer, Guardian, or Screener enclaves) and **`0` protocol fees**.
 
 > [!IMPORTANT]
 > **Testnet Notice:** Zebracat targets **QDay Aevum Testnet (`44005`)** using a single-contributor `pot15` Powers of Tau setup. Do not use testnet circuit artifacts or keys for mainnet funds.

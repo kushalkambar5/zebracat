@@ -11,7 +11,7 @@
 ## 1. Project Overview & Hackathon Alignment
 
 ### 1.1 Vision & Core Concept
-**Zebracat** is a **private-only `tUSD8` stablecoin payment application** built on **QDay Aevum Testnet**, powered by a **zero-infrastructure Groth16 shielded pool** adapted from **Nimbus Privacy** (`nimbusprivacy.xyz`) natively onto EVM—eliminating all off-chain Guardians, Indexer, Relayer, Screener, Fee Enclave, and Data Endorser servers:
+**Zebracat** is a **private-only `tUSD8` stablecoin payment application** built on **QDay Aevum Testnet**, powered by a **zero-infrastructure Groth16 shielded pool** engineered natively for EVM—eliminating all off-chain Guardians, Indexer, Relayer, Screener, Fee Enclave, and Data Endorser servers:
 
 - **Wallet & Network Setup:** Connect MetaMask or any EIP-3085 EVM wallet (with one-click Add/Switch QDay Aevum Testnet) to view live **Shielded `tUSD8`** balance alongside wallet `tUSD8` (available to shield) and `tQDAY` (gas).
 - **Shield (Deposit):** Move wallet `tUSD8` into `ShieldedPool.sol` as a Poseidon UTXO note commitment, paying `tQDAY` gas directly via MetaMask with **0 protocol fee**.
@@ -52,7 +52,7 @@ Verified directly against QDay documentation and live RPC probes (`eth_chainId`,
 ### 1.4 Judging Criteria Alignment (100 Points)
 | Criterion | Weight | How Zebracat Scores Full Marks |
 | :--- | :--- | :--- |
-| **Innovation & Originality** | **20 pts** | Pure zero-infrastructure EVM adaptation of Nimbus Privacy: delivers focused private stablecoin payments with Groth16 privacy, stateless shielded QR/link UX (`zc1...`), deterministic EIP-191 identity recovery, and unforgeable sender-authenticated notes without any backend servers. |
+| **Innovation & Originality** | **20 pts** | Pure zero-infrastructure EVM shielded-pool design: delivers focused private stablecoin payments with Groth16 privacy, stateless shielded QR/link UX (`zc1...`), deterministic EIP-191 identity recovery, and unforgeable sender-authenticated notes without any backend servers. |
 | **User Experience & Presentation** | **15 pts** | Clean private-first wallet UI (Light & Dark modes), one-click Aevum network setup, 1-click MetaMask shielded unlock/recovery, shielded QR & stateless `/pay?shielded=zc1...` links, plain-language errors, and zero protocol fees. |
 | **Technical Quality & Platform Integration** | **15 pts** | Exact zero-fee in-circuit conservation, cross-language verified Poseidon vectors, 512-root ring buffer, `nullifierSpent` mapping, chunked reorg-safe browser `eth_getLogs` sync, local Merkle reconstruction, and IndexedDB caching. |
 | **Real-World Utility & Market Potential** | **15 pts** | Solves payroll, vendor invoice, and treasury privacy leaks with zero centralized server dependencies or single points of failure, plus sender-verified payment receipts and a clear path to QDay ERC-4337 Paymasters. |
@@ -62,9 +62,9 @@ Verified directly against QDay documentation and live RPC probes (`eth_chainId`,
 
 ---
 
-## 2. Nimbus Privacy (Solana) → Zebracat (QDay Aevum EVM) Minimal Translation
+## 2. Multi-Service Shielded Pool → Zebracat (QDay Aevum EVM) Minimal Architecture
 
-| Component | Nimbus Privacy (Solana) | Zebracat (QDay Aevum EVM — v3) | Engineering Rationale |
+| Component | Traditional Multi-Service Shielded Pool | Zebracat (QDay Aevum EVM — v3) | Engineering Rationale |
 | :--- | :--- | :--- | :--- |
 | **Identity & Key Hierarchy** | Wallet signature → deterministic User Commitment + Master Viewing Key | **EIP-191 signature + `HKDF-SHA256`** deriving `spendingKey`, `viewingKey`, `encKey`, `authKey`, `backupEncKey` → off-chain `zc1...` address | One fixed MetaMask signature regenerates the exact shielded identity on any device without a backend or on-chain identity registry. |
 | **Nullifier Tracking** | Nullifier staging buffer + **Forester** batch-append ZK proof | `mapping(bytes32 => bool) public nullifierSpent;` inside `ShieldedPool.sol` | EVM provides native $O(1)$ key-value storage. Eliminates the Forester service and batch-append circuit with identical double-spend safety. |
@@ -193,8 +193,8 @@ flowchart TB
   - `backupEncKey`: 32-byte `HKDF-Expand(masterSecret, "zebracat-backup-v1", 32)` for **AES-256-GCM** encryption of `ownerPubKey`-namespaced IndexedDB vault state and optional encrypted JSON backups.
 - **Compatibility & Multi-Account Note:** Standard EOAs (MetaMask) produce deterministic RFC 6979 ECDSA signatures, regenerating the exact same `zc1...` identity on any browser or fresh device. An **optional encrypted JSON backup** export/import is retained on `/verify` for non-deterministic hardware or smart-contract wallets. On MetaMask `accountsChanged`, the client clears in-memory derived keys immediately and switches to the matching `ownerPubKey`-namespaced IndexedDB store so multiple accounts never overwrite one another.
 
-### 4.2 What the Sender Needs to Know to Pay the Receiver (Nimbus Tech Adapted)
-In **Nimbus Privacy**, a user's shielded identity binds their note-ownership public key and asymmetric encryption public key together so a payer only needs one compact shielded identifier.
+### 4.2 What the Sender Needs to Know to Pay the Receiver
+A user's shielded identity binds their note-ownership public key and asymmetric encryption public key together so a payer only needs one compact shielded identifier.
 
 In **Zebracat** (with zero registries or backend servers), the sender only needs **one thing**: the receiver's off-chain **Shielded Address (`zc1...`)**, shared via copy-paste, QR code, or `/pay?shielded=zc1...`.
 
@@ -207,12 +207,12 @@ In **Zebracat** (with zero registries or backend servers), the sender only needs
   | `encPubKey` | `32 bytes` | Receiver's **X25519** public key — used by the sender to encrypt the note payload directly into the on-chain event so only the receiver can decrypt it |
   | `authPubKey` | `32 bytes` | Receiver's **Ed25519** public key — binds the address so counterparties can also verify payments sent *from* this `zc1...` address |
 
-- **Nimbus-Style Identity Fingerprint:**
+- **Identity Fingerprint:**
   $$\text{identityCommitment} = \text{Poseidon3}\big(\text{ownerPubKey},\ \text{field}(\text{encPubKey}),\ \text{field}(\text{authPubKey})\big)$$
   where $\text{field}(x) = \text{bytesToBigIntBE}(x) \bmod \text{SNARK\_SCALAR\_FIELD}$, shown alongside `zc1...` as a short visual verification fingerprint (with zero on-chain registration required).
 
-### 4.3 How Receiver & Sender Both Verify Which Particular Sender Sent the Funds (Nimbus Tech Adapted)
-Because private transfers inside `ShieldedPool.sol` hide `msg.sender`'s shielded identity from the public chain—and a plain text `memo` field alone can be spoofed by anyone—Zebracat implements **cryptographic sender authentication inside the encrypted note**, plus **Nimbus-style Viewing Bundle recovery & Payment Receipts**:
+### 4.3 How Receiver & Sender Both Verify Which Particular Sender Sent the Funds
+Because private transfers inside `ShieldedPool.sol` hide `msg.sender`'s shielded identity from the public chain—and a plain text `memo` field alone can be spoofed by anyone—Zebracat implements **cryptographic sender authentication inside the encrypted note**, plus **Viewing Bundle recovery & Payment Receipts**:
 
 1. **Sender-Authenticated Encrypted Note (`senderSig` bound to Commitment `C` & Deployment Domain):**
    - When Alice sends to Bob (`zc1...`), her client optionally embeds `senderAddress` (`alice zc1...`) and an **Ed25519 signature** inside the encrypted note payload (completely invisible to on-chain observers), using fixed-width big-endian binary concatenation:
@@ -635,7 +635,7 @@ e:\Codes\Zebracat\
 - **Frontend (`web/`):** `npm run lint` and `npm run build` pass with zero errors; automated unit/E2E checks for deterministic EIP-191 key regeneration, `ownerPubKey` IndexedDB isolation on `accountsChanged`, uniform 384-byte encrypted note padding, sender pre-submission note decryption & `Poseidon4` verification, Ed25519 `senderSig` valid vs. tampered rejection, malformed-note rejection on recipient sync, 2-in-2-out coin selection & **Merge Notes**, Viewing Bundle decryption, IndexedDB wipe → EIP-191 recovery rescan, and Payment Receipt `eth_getLogs` verification.
 
 ### 10.2 4-Minute Demo Day Script (Top 5 Finalist Live Call)
-1. **0:00–0:40 — Problem & Zero-Server Architecture:** Show Landing Page (`/`), explain why transparent stablecoins leak payroll, vendor, and treasury data—and how Zebracat adapts Nimbus Privacy natively onto QDay Aevum with **zero backend servers** (no Relayer, no Indexer, no Guardians), `0` protocol fee, and decoupled `zc1...` identities. Click **Launch App** → `/app`.
+1. **0:00–0:40 — Problem & Zero-Server Architecture:** Show Landing Page (`/`), explain why transparent stablecoins leak payroll, vendor, and treasury data—and how Zebracat brings private UTXO payments natively onto QDay Aevum with **zero backend servers** (no Relayer, no Indexer, no Guardians), `0` protocol fee, and decoupled `zc1...` identities. Click **Launch App** → `/app`.
 2. **0:40–1:30 — Connect MetaMask (`44005`), 1-Click EIP-191 Unlock & Shield `tUSD8`:** Connect MetaMask on Aevum Testnet, sign the fixed EIP-191 message to derive Alice's `zc1...` identity locally, approve `tUSD8.approve()`, and Shield `tUSD8` into `ShieldedPool.sol` (`0` protocol fee, direct `tQDAY` gas).
 3. **1:30–2:25 — Stateless Shielded Link & Private Transfer:** Generate Bob's `zc1...` QR / stateless `/pay?shielded=zc1...` link on `/receive`, open `/pay`, and send a Private Transfer with Verified Sender attribution enabled (`0` Zebracat fee). Open the tx on `explorer-test.qday.info` showing **no readable recipient, shielded amount, or sender `zc1...` on-chain—only commitments, nullifiers, and uniform encrypted event bytes**.
 4. **2:25–3:25 — Bob's `eth_getLogs` Sync, Sender Verification, Receipt & Instant Recovery (`/activity` & `/verify`):**
@@ -658,7 +658,7 @@ e:\Codes\Zebracat\
 
 ### 11.2 Mainnet Roadmap (QDay Q1 2027)
 - **QDay Native ERC-4337 `tUSD8` Paymaster:** Enable gasless private transfers paid in `tUSD8` via Account Abstraction—removing `msg.sender` gas-payer leakage without introducing a centralized Relayer.
-- **Post-Quantum Note Encryption (`ML-KEM-768` / `qday-pqc-sdk`):** Upgrade X25519 note wrapping to **ML-KEM-768** (matching Nimbus Privacy's post-quantum note encryption) alongside QDay's `qday-pqc-sdk` ahead of Q1 2027 mainnet launch.
+- **Post-Quantum Note Encryption (`ML-KEM-768` / `qday-pqc-sdk`):** Upgrade X25519 note wrapping to **ML-KEM-768** alongside QDay's `qday-pqc-sdk` ahead of Q1 2027 mainnet launch.
 - **In-Circuit Verifiable Encryption:** Upgrade `transact.circom` to perform BabyJubJub ECDH + Poseidon duplex AEAD inside the SNARK so the proof mathematically guarantees recipient note recoverability.
 - **Optional Privacy Pools ZK Compliance:** Add opt-in association-set membership/non-membership proofs for institutional/regulated flows without centralized Screener or Guardian servers.
 - **Multi-Party Trusted Setup & Optional Snapshot Sync:** Run a multi-party Groth16 ceremony and optionally offer verifiable static Merkle snapshots (verified against `getLastRoot()`) for instant mobile onboarding.

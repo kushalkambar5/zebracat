@@ -1,24 +1,19 @@
 Zebracat Open-Source Attributions & Notices
 ==============================================
 
-Zebracat builds upon the following open-source projects and architectural designs:
+Zebracat builds upon the following open-source projects and cryptographic libraries:
 
-1. Architectural Inspiration
-   - Nimbus Privacy (https://nimbusprivacy.xyz) — UTXO Join-Split shielded pool design,
-     deterministic viewing/spending key concepts, and counterparty attribution ideas adapted
-     natively to EVM without off-chain servers.
-
-2. Zero-Knowledge Circuits & Proving Stack
+1. Zero-Knowledge Circuits & Proving Stack
    - Circom & circomlib / circomlibjs (iden3 / 0KIMS Association) — GPL-3.0 / MIT
    - snarkjs (iden3 / 0KIMS Association) — GPL-3.0 (including generated Groth16Verifier.sol template)
    - poseidon-solidity — MIT
    - poseidon-lite — MIT
 
-3. Smart Contracts & Tooling
+2. Smart Contracts & Tooling
    - OpenZeppelin Contracts (@openzeppelin/contracts) — MIT
    - Hardhat & @nomicfoundation/hardhat-toolbox-viem — MIT
 
-4. Frontend & Client Cryptography
+3. Frontend & Client Cryptography
    - Next.js, React, Tailwind CSS — MIT
    - wagmi, viem, @tanstack/react-query — MIT
    - @noble/curves, @noble/hashes, @scure/base (Paul Miller) — MIT
