@@ -42,7 +42,7 @@ export function ArchitectureSection() {
           </h2>
           <p className="mt-4 text-[16px] leading-[1.6] text-[var(--fg-muted)] text-pretty">
             <span translate="no">Zebracat</span> adapts{" "}
-            <span translate="no">Nimbus Privacy</span> natively onto{" "}
+            <span translate="no">Privacy</span> natively onto{" "}
             <span translate="no">QDay Aevum</span> EVM—replacing all off-chain
             relayer and indexer infrastructure with{" "}
             <span className="font-mono text-[14px]">eth_getLogs</span> event

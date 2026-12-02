@@ -18,6 +18,7 @@ interface ConnectWalletButtonProps {
   fullWidth?: boolean;
   size?: "md" | "lg";
   align?: "left" | "right";
+  menuPlacement?: "bottom" | "top";
   disconnectedLabel?: string;
   onAction?: () => void;
 }
@@ -67,6 +68,7 @@ export function ConnectWalletButton({
   fullWidth = false,
   size = "md",
   align = "right",
+  menuPlacement = "bottom",
   disconnectedLabel = "Connect Wallet",
   onAction,
 }: ConnectWalletButtonProps) {
@@ -208,6 +210,8 @@ export function ConnectWalletButton({
       : "inline-flex h-10 cursor-pointer items-center justify-center rounded-[8px] px-4 text-[14px] font-medium transition-[transform,opacity,background-color,border-color] duration-150 ease-out active:scale-[0.96]";
 
   const menuHorizontalClass = align === "left" ? "left-0" : "right-0";
+  const menuVerticalClass =
+    menuPlacement === "top" ? "bottom-full mb-2" : "top-full mt-2";
 
   if (!mounted || !isConnected || !address) {
     return (
@@ -229,10 +233,10 @@ export function ConnectWalletButton({
         {menuOpen ? (
           <div
             role="menu"
-            className={`z-50 mt-2 rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-2 shadow-[0_10px_28px_rgba(0,0,0,0.14)] ${
+            className={`z-50 rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-2 shadow-[0_10px_28px_rgba(0,0,0,0.14)] ${
               fullWidth
-                ? "w-full"
-                : `absolute ${menuHorizontalClass} w-72`
+                ? "mt-2 w-full"
+                : `absolute ${menuVerticalClass} ${menuHorizontalClass} w-72`
             }`}
           >
             {connectors.length > 1 ? (
@@ -305,8 +309,10 @@ export function ConnectWalletButton({
       {menuOpen ? (
         <div
           role="menu"
-          className={`z-50 mt-2 rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-2 shadow-[0_10px_28px_rgba(0,0,0,0.14)] ${
-            fullWidth ? "w-full" : `absolute ${menuHorizontalClass} w-64`
+          className={`z-50 rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-2 shadow-[0_10px_28px_rgba(0,0,0,0.14)] ${
+            fullWidth
+              ? "mt-2 w-full"
+              : `absolute ${menuVerticalClass} ${menuHorizontalClass} w-64`
           }`}
         >
           <div className="border-b border-[var(--border)] px-2.5 pb-2.5 pt-1">

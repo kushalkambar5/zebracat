@@ -12,8 +12,11 @@ export function HeroSection() {
   const walletConnected = mounted && isConnected && Boolean(address);
 
   return (
-    <section className="relative flex min-h-[100svh] w-full flex-col justify-end overflow-hidden bg-[var(--bg)]">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+    <section className="relative z-20 flex min-h-[100svh] w-full flex-col justify-end bg-[var(--bg)]">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+      >
         <Image
           src="/hero-section-bg-light-mode.png"
           alt=""
@@ -61,7 +64,7 @@ export function HeroSection() {
                 Launch App
               </Link>
             ) : (
-              <ConnectWalletButton size="lg" align="left" />
+              <ConnectWalletButton size="lg" align="left" menuPlacement="top" />
             )}
             <a
               href="#walkthrough"

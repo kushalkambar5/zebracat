@@ -222,7 +222,7 @@ export function NetworkSection() {
                 Launch App
               </Link>
             ) : (
-              <ConnectWalletButton size="lg" align="left" />
+              <ConnectWalletButton size="lg" align="left" menuPlacement="top" />
             )}
             <a
               href="https://faucet.qday.info/en"

@@ -1,146 +1,172 @@
-# Zebracat
-
-**Your private payment partner.**
-
-Zebracat is a **zero-infrastructure, private-only `tUSD8` stablecoin payment application** on **QDay Aevum Testnet (Chain ID `44005`)**, built for the [Aevum Builder Challenge #1](https://qday.io/builder-challenge) ([DoraHacks](https://dorahacks.io/hackathon/qday/detail)).
-
-It adapts **Nimbus Privacy** (`nimbusprivacy.xyz`) natively onto EVM with **zero backend servers** (no Relayer, no Indexer, no Guardian or Screener enclaves), **`0` protocol fee**, client-side **Groth16** proofs, deterministic **EIP-191** key recovery, direct **`eth_getLogs` + IndexedDB** event syncing, and cryptographic **Ed25519** sender-authenticated encrypted notes.
+<div align="center">
+  <img src="./web/public/logo.png" alt="Zebracat logo" width="72" height="72" />
+  <h1>Zebracat</h1>
+  <p><strong>Your private payment partner.</strong></p>
+  <p>
+    Zero-infrastructure, private-only <code>tUSD8</code> stablecoin payments on
+    <strong>QDay Aevum Testnet (Chain ID 44005)</strong> — powered by client-side Groth16 proofs,
+    deterministic EIP-191 key recovery, direct <code>eth_getLogs</code> syncing, and Ed25519 sender attribution.
+  </p>
+  <p>
+    <a href="#features">Features</a> •
+    <a href="#architecture">Architecture</a> •
+    <a href="#getting-started">Getting Started</a> •
+    <a href="#application-routes">App Routes</a> •
+    <a href="#cryptography--protocol-specs">Specs</a> •
+    <a href="#security-model--limitations">Security</a>
+  </p>
+</div>
 
 ---
 
-## Architecture (2-Layer Zero-Infrastructure)
+Zebracat adapts **Nimbus Privacy** (`nimbusprivacy.xyz`) natively onto EVM for the [Aevum Builder Challenge #1](https://qday.io/builder-challenge) ([DoraHacks](https://dorahacks.io/hackathon/qday/detail)). Every operation runs directly between the user's browser and immutable Solidity contracts on QDay Aevum — with **zero backend servers** (no Relayer, Indexer, Guardian, or Screener enclaves) and **`0` protocol fees**.
+
+> [!IMPORTANT]
+> **Testnet Notice:** Zebracat targets **QDay Aevum Testnet (`44005`)** using a single-contributor `pot15` Powers of Tau setup. Do not use testnet circuit artifacts or keys for mainnet funds.
+
+---
+
+## Features
+
+- **Zero-Fee Shielded Flows:** Shield public `tUSD8` into `ShieldedPool.sol`, send private transfers to 97-byte Extended Bech32m `zc1…` addresses or stateless `/pay` links, consolidate fragmented notes in one click (**Merge Notes**), and unshield back to any `0x…` address with `0` protocol fee.
+- **Zero Backend Infrastructure:** Proving runs in a browser Web Worker (`snarkjs`), note discovery scans `eth_getLogs` directly from `https://rpc-test.qday.info` in adaptive 1,000-block chunks with 10-block reorg rewind, and encrypted notes are cached locally in `ownerPubKey`-namespaced IndexedDB.
+- **Deterministic EIP-191 Recovery & Backups:** One zero-gas `personal_sign` signature derives all five HKDF-SHA256 subkeys and reconstructs full incoming and outgoing history from chain events, backed up by portable AES-256-GCM JSON vault exports.
+- **Uniform 384-Byte Ciphertexts & Verified Senders:** Every real and dummy output emits an indistinguishable 384-byte dual-wrapped `X25519 + AES-256-GCM` payload in events, with optional `Ed25519` sender signatures (`senderSig`) bound to commitment `C`.
+- **Auditability Without Spend Power:** Export **Read-Only Viewing Bundles** for tax/compliance review and self-contained **Payment Receipts** verifiable against `Poseidon4` commitments and on-chain `NewCommitment` logs.
+- **Unblockable Exits & Wallet-Gated App Routes:** `ShieldedPool.sol` `Pausable` controls never block Unshields (`publicOutflow > 0`), and `WalletRouteGuard` restricts all wallet surfaces (`/app`, `/send`, `/receive`, `/pay`, `/activity`, `/verify`) to connected EIP-1193 wallets.
+
+---
+
+## Architecture
 
 ```mermaid
 flowchart TB
     subgraph L1["Layer 1 — Client Device (web/ · Next.js 16 + wagmi/viem + snarkjs + IndexedDB)"]
-        W["MetaMask / EIP-3085 Wallet<br/>Signs EIP-191 Recovery + Pays tQDAY Gas"]
-        K["Deterministic Key Engine (lib/keys.ts)<br/>EIP-191 Sig -> HKDF-SHA256 -> zc1... Address & Subkeys"]
+        W["EIP-1193 Wallet<br/>Signs EIP-191 Recovery + Pays tQDAY Gas"]
+        K["Deterministic Key Engine (lib/keys.ts)<br/>EIP-191 Sig -> HKDF-SHA256 (5 Branches) -> zc1... Address"]
         ZK["Groth16 Web Worker & Pre-Check (lib/zk.ts, zk.worker.ts)<br/>transact.wasm + transact_final.zkey + Ed25519 Sender Auth"]
-        SYNC["Browser Sync & Vault (lib/sync.ts, merkle.ts, vault.ts)<br/>eth_getLogs Scanner -> Trial Decrypt -> Poseidon Tree -> AES-GCM IndexedDB"]
+        SYNC["Browser Sync & Vault (lib/sync.ts, merkle.ts, vault.ts)<br/>eth_getLogs (1,000-Block Chunks) -> Trial Decrypt -> Poseidon Tree -> IndexedDB"]
     end
 
     subgraph L2["Layer 2 — QDay Aevum Testnet (Chain ID 44005)"]
-        SP["ShieldedPool.sol<br/>PoseidonT3 Tree (Depth 20, 512 Roots), nullifierSpent,<br/>Zero-Fee SafeERC20 Custody, 384B Encrypted Note Events"]
-        GV["Groth16Verifier.sol<br/>BN254 Pairing Check (9 Public Signals)"]
+        SP["ShieldedPool.sol (6,903 B)<br/>PoseidonT3 Depth-20 Tree (512-Root Ring), nullifierSpent,<br/>Zero-Fee SafeERC20 Custody, 384B Encrypted Note Events"]
+        GV["Groth16Verifier.sol (2,097 B)<br/>BN254 Pairing Check (9 Public Signals)"]
         TUSD["Official tUSD8 ERC-20<br/>0x456569838f1d43009A91ebA4263147Afd7233483"]
     end
 
     W -->|EIP-191 Signature| K
-    ZK -->|Signed Shield / Transfer / Unshield Tx + tQDAY Gas| W
+    ZK -->|Pre-Checked Proof & 384B Notes| W
     W -->|tUSD8.approve + ShieldedPool.transact| SP
-    SP --> GV & TUSD
+    SP --> GV
+    SP --> TUSD
     SP -->|eth_getLogs: NewCommitment & NewNullifier| SYNC
 ```
-
-### Core Payment Flows (`0` Zebracat Protocol Fee)
-- **Shield (Deposit):** `tUSD8.approve()` + `ShieldedPool.transact()` moves wallet `tUSD8` into `ShieldedPool.sol` as a Poseidon UTXO commitment (`publicInflow > 0`).
-- **Private Transfer:** Spends up to 2 shielded notes inside `ShieldedPool.sol` to any off-chain `zc1...` address or stateless `/pay?shielded=zc1...&amount=...&memo=...` link, emitting uniform 384-byte `X25519 + AES-256-GCM` encrypted notes with optional `Ed25519` sender attribution (`senderSig`).
-- **Unshield (Withdraw):** Exits shielded `tUSD8` to any public `0x...` address (`publicOutflow > 0`) without linking input notes on-chain. Unshields remain permanently unblocked even if deposits/transfers are paused via `Pausable`.
 
 ---
 
 ## QDay Aevum Testnet Configuration (`44005`)
 
-| Component | Value |
+| Parameter | Value |
 | :--- | :--- |
-| **Network Name** | QDay Aevum Testnet |
+| **Network** | QDay Aevum Testnet |
 | **Chain ID** | `44005` (`0xABE5`) |
-| **RPC / WebSocket** | `https://rpc-test.qday.info` / `wss://rpc-test.qday.info` (CORS `*`, max `eth_getLogs` range `1000` blocks) |
+| **HTTP / WS RPC** | `https://rpc-test.qday.info` / `wss://rpc-test.qday.info` (CORS `*`, max `eth_getLogs` range `1,000` blocks) |
 | **Block Explorer** | https://explorer-test.qday.info/ |
 | **Native Gas Token** | `tQDAY` (18 decimals) |
 | **Official `tUSD8` Token** | `0x456569838f1d43009A91ebA4263147Afd7233483` (6 decimals) |
 | **BN254 Precompiles** | `ecAdd` (`0x06`), `ecMul` (`0x07`), `ecPairing` (`0x08`) |
-| **QDay Web Faucet** | https://faucet.qday.info/en |
-| **`Groth16Verifier.sol` / `ShieldedPool.sol`** | Populate `contracts/deployments/qdayAevum.json` & `.env` via `npm run deploy:aevum` |
+| **Testnet Faucet** | https://faucet.qday.info/en |
+| **Protocol Fee** | `0 tUSD8` (users pay `tQDAY` gas directly) |
 
 ---
 
-## Cryptography, Circuit & Key Derivation Specs
-
-- **Unified Zero-Fee Join-Split Circuit ([`circuits/transact.circom`](./circuits/transact.circom)):**
-  - Depth-20 Poseidon Merkle tree (`MAX_LEAVES = 1,048,576`), `26,233` R1CS constraints, `pot15` Groth16 setup (`transact.wasm` = `3.03 MB`, `transact_final.zkey` = `11.08 MB`).
-  - **9 locked public inputs** (`0` outputs): `[root, publicInflow, publicOutflow, assetId, extDataHash, inputNullifiers[0..1], outputCommitments[0..1]]`.
-  - `Num2Bits(64)` range checks, `publicInflow * publicOutflow === 0`, zero-fee conservation (`sumIns + publicInflow === sumOuts + publicOutflow`), `extDataHashSquare <== extDataHash * extDataHash`, and fresh independent CSPRNG dummy input credentials for disabled (`inAmount == 0`) slots.
-- **Cross-Language Poseidon Parity:**
-  - Verified identical outputs across **Circom (`circomlib`) ↔ `circomlibjs` ↔ `poseidon-lite` ↔ Solidity `PoseidonT3`** for `Poseidon1`..`Poseidon4` and `ZERO_VALUE = uint256(keccak256("zebracat")) % SNARK_SCALAR_FIELD` (`12866921031636750054730468712059534608465358027572056518014299706265906096113`).
-- **Deterministic EIP-191 Keys & `zc1...` Addressing ([`web/lib/keys.ts`](./web/lib/keys.ts)):**
-  - One `personal_sign` over `RECOVERY_MESSAGE` + `HKDF-SHA256` derives `spendingKey` (64B mod `SNARK_SCALAR_FIELD`), `ownerPubKey = Poseidon1(spendingKey)`, `viewingKey`, clamped X25519 `encPrivKey`/`encPubKey`, Ed25519 `authPrivKey`/`authPubKey`, and `backupEncKey`.
-  - Encoded into 97-byte Extended Bech32m (`hrp = "zc"`, `limit = 256`) with a `Poseidon3` Identity Fingerprint.
-- **Uniform 384-Byte Note Crypto & Receipts ([`web/lib/crypto.ts`](./web/lib/crypto.ts)):**
-  - Every real and 0-amount dummy output ciphertext is padded/sealed to exactly **384 bytes** (`97B` dual-wrap header + `271B` plaintext + `16B` AES-GCM tag), with AAD binding commitment `C` and header.
-  - Optional `Ed25519` `senderSig` over `SHA256("zebracat-sender-auth-v1" || chainId || poolAddress || C || amount || assetId || recipientOwnerPubKey || SHA256(memo))`.
-  - Supports **Read-Only Viewing Bundles** (`{ ownerPubKey, encPrivKey, viewingKey }`, zero spend power) and **Verifiable Payment Receipts** verified against `NewCommitment` events via `eth_getLogs`.
-
----
-
-## Repository Layout
+## Repository Structure
 
 ```text
 Zebracat/
-├── circuits/                  # Circom 2.1.6 circuit, Poseidon parity vectors, Groth16 build & tests
+├── circuits/                  # Circom Join-Split circuit, Poseidon parity vectors, Groth16 build & tests
 │   ├── transact.circom
 │   ├── vectors/poseidon_vectors.json
-│   └── scripts/{ensure_circom,poseidon_vectors,build_circuits,test_circuits}.ts
-├── contracts/                 # Hardhat 3 + viem smart contracts, tests & Aevum deploy/smoke scripts
-│   ├── src/{ShieldedPool.sol,Groth16Verifier.sol}
-│   ├── test/{PoseidonParity.test.ts,ShieldedPool.test.ts}
-│   └── scripts/{deploy,smoke_testnet,zk_helpers}.ts
-├── web/                       # Next.js 16 (App Router) client wallet & prover
-│   ├── app/{page,app,send,receive,pay,activity,verify}/
-│   ├── components/
-│   ├── lib/{wagmi,keys,crypto,merkle,notes,sync,zk,zk.worker,vault,format}.ts
-│   ├── public/zk/{transact.wasm,transact_final.zkey}
+│   └── scripts/               # ensure_circom.ts, poseidon_vectors.ts, build_circuits.ts, test_circuits.ts
+├── contracts/                 # Hardhat 3 + viem smart contracts, tests, and Aevum deploy/smoke scripts
+│   ├── src/                   # ShieldedPool.sol, Groth16Verifier.sol
+│   ├── test/                  # PoseidonParity.test.ts, ShieldedPool.test.ts
+│   └── scripts/               # deploy.ts, smoke_testnet.ts, zk_helpers.ts
+├── web/                       # Next.js 16 (App Router) static client wallet & Web Worker prover
+│   ├── app/                   # /, /app, /send, /receive, /pay, /activity, /verify
+│   ├── components/            # Landing sections, WalletRouteGuard, ShieldedWalletProvider, views
+│   ├── lib/                   # wagmi, keys, crypto, merkle, notes, sync, zk, zk.worker, vault, format
+│   ├── public/zk/             # Prebuilt transact.wasm (3.03 MB) & transact_final.zkey (11.08 MB)
 │   └── scripts/e2e_headless.ts
 ├── .env.example
-├── LICENSE
-├── NOTICE
 └── README.md
 ```
 
 ---
 
-## Quickstart & Verification
+## Getting Started
+
+### Prerequisites
+
+- **Node.js** `>= 20` and **npm**
+- An **EIP-1193 browser wallet** (e.g., MetaMask, Brave Wallet, Rabby, OKX, Coinbase Wallet)
+- Testnet **`tQDAY`** (gas) and **`tUSD8`** from https://faucet.qday.info/en for live QDay Aevum transactions
+
+> [!TIP]
+> Prebuilt Groth16 proving artifacts (`web/public/zk/transact.wasm` and `web/public/zk/transact_final.zkey`) and `contracts/src/Groth16Verifier.sol` are already checked in, so you can test contracts and run the frontend immediately without installing Circom.
 
 ### 1. Circuits (`circuits/`)
+
 ```bash
 cd circuits
 npm install
 npm run typecheck
-npm run vectors    # Optional: regenerate & verify Poseidon1..4 vectors (requires Circom 2.2.3)
-npm run build      # Optional: compile transact.circom + Groth16 setup -> Groth16Verifier.sol & web/public/zk/
-npm test           # Runs all 11 positive & negative Groth16 circuit tests
+npm test            # Runs all 11 positive & negative Groth16 circuit tests
+```
+
+Optional rebuild commands (require Circom 2.x; `npm run ensure:circom` downloads the binary):
+
+```bash
+npm run vectors     # Regenerates & verifies Poseidon1..4 parity vectors
+npm run build       # Compiles transact.circom -> Groth16Verifier.sol & web/public/zk/
 ```
 
 ### 2. Smart Contracts (`contracts/`)
+
 ```bash
 cd contracts
 npm install
 npm run compile
 npm run typecheck
-npm test           # Runs PoseidonParity.test.ts & ShieldedPool.test.ts (real proofs, 512-root ring buffer, EIP-170 checks)
+npm test            # Runs PoseidonParity.test.ts & ShieldedPool.test.ts (real proofs & EIP-170 checks)
 ```
 
-To deploy and smoke-test live on **QDay Aevum Testnet (`44005`)**:
-1. Copy `.env.example` to `.env` at repo root and populate funded `DEPLOYER_PRIVATE_KEY`, `ALICE_PRIVATE_KEY`, and `BOB_PRIVATE_KEY` (`tQDAY` + `tUSD8` from https://faucet.qday.info/en).
-2. Run:
-   ```bash
-   cd contracts
-   npm run deploy:aevum
-   npm run smoke:aevum
-   ```
-3. Copy the printed `NEXT_PUBLIC_SHIELDED_POOL_ADDRESS` and `NEXT_PUBLIC_SHIELDED_POOL_DEPLOY_BLOCK` into `web/.env.local` (see `web/.env.example`).
+#### Deploy & Smoke-Test on QDay Aevum (`44005`)
 
-### 3. Frontend & Headless E2E (`web/`)
+1. Copy `.env.example` to `.env` at the repository root and set funded `DEPLOYER_PRIVATE_KEY`, `ALICE_PRIVATE_KEY`, and `BOB_PRIVATE_KEY`.
+2. Deploy `PoseidonT3`, `Groth16Verifier`, and `ShieldedPool`, then run the live smoke test:
+
+```bash
+cd contracts
+npm run deploy:aevum
+npm run smoke:aevum
+```
+
+3. Copy the printed `NEXT_PUBLIC_SHIELDED_POOL_ADDRESS` and `NEXT_PUBLIC_SHIELDED_POOL_DEPLOY_BLOCK` values into `web/.env.local` (see `web/.env.example`).
+
+### 3. Web Wallet & Headless E2E (`web/`)
+
 ```bash
 cd web
 npm install
-npm test           # Runs Vitest unit tests (crypto.test.ts & engine.test.ts)
-npm run lint       # ESLint check
-npm run build      # Next.js 16 Turbopack production build
-npm run dev        # Start local app at http://localhost:3000
+npm test            # Vitest unit suite (crypto.test.ts & engine.test.ts)
+npm run lint        # ESLint
+npm run build       # Next.js 16 Turbopack production build
+npm run dev         # Local dev server at http://localhost:3000
 ```
 
-Run the 5-flow headless E2E checkpoint against your live Aevum deployment (or against a local Hardhat node):
+Run the 5-flow headless E2E suite against your Aevum deployment (or a local Hardhat node):
+
 ```bash
 cd web
 npm run e2e:aevum
@@ -148,37 +174,57 @@ npm run e2e:aevum
 
 ---
 
-## Security Model & Honest Limitations
+## Application Routes
 
-1. **Direct MetaMask Gas-Payer Visibility (`msg.sender`):** Because there is no centralized Relayer, the user's connected wallet pays `tQDAY` gas on `ShieldedPool.transact(...)`. Shielded amounts, UTXO links, recipient `zc1...`, memo, and sender `zc1...` remain hidden, while the gas-paying EOA is visible on-chain.
-2. **Client-Side `eth_getLogs` Sync Scaling:** Scanning events in 1,000-block chunks works cleanly for testnet usage and incremental IndexedDB caching, while high-volume pools can incur initial sync latency or RPC rate limits.
-3. **EIP-191 Deterministic Signature Assumption:** Key recovery assumes an RFC 6979-compatible EOA signer (e.g., MetaMask). Smart-contract or non-deterministic wallets can export/import the AES-256-GCM JSON backup on `/verify`.
-4. **Off-Chain Note Encryption Trust Boundary:** `ShieldedPool.sol` binds `encryptedNotesHash` to the Groth16 `extDataHash`, while client-side sender pre-submission verification and recipient `Poseidon4(decryptedNote) === onChainCommitment` validation reject malformed payloads.
-5. **Viewing Bundle & Pause Scope:** Exporting a Read-Only Viewing Bundle reveals incoming and outgoing note contents with zero spend power (and without revealing `spendingKey` or nullifiers). `ShieldedPool.sol` `pause()` blocks new Shields and Transfers only; Unshields (`publicOutflow > 0`) are never blocked.
-6. **Testnet Powers of Tau:** Uses a single-contributor `pot15` setup strictly for QDay Aevum Testnet.
+| Route | Access | Purpose |
+| :--- | :--- | :--- |
+| `/` | Public | Landing page, interactive Shield / Transfer / Unshield simulator, architecture overview, and network specs |
+| `/app` | Wallet Connected | Shielded vault dashboard, EIP-191 identity unlock, public vs. shielded balance, 1-click **Merge Notes**, encrypted backup export/restore |
+| `/send` | Wallet Connected | Shield (`tUSD8.approve` + `transact`), Private Transfer (`zc1…` + optional Ed25519 Verified Sender), and Unshield (`0x…`) |
+| `/receive` | Wallet Connected | 97-byte `zc1…` address & `Poseidon3` Identity Fingerprint QR, stateless `/pay` link builder, Read-Only Viewing Bundle export |
+| `/pay` | Wallet Connected | Prefilled private checkout from stateless `/pay?shielded=zc1…&amount=…&memo=…` links |
+| `/activity` | Wallet Connected | Direct `eth_getLogs` history, note commitments & nullifiers, and Payment Receipt JSON export |
+| `/verify` | Wallet Connected | Payment Receipt verification (`Poseidon4` + on-chain logs + `Ed25519`), Viewing Bundle decryption, and vault backup tools |
 
----
-
-## QDay Mainnet Roadmap (Q1 2027)
-
-- **QDay Native ERC-4337 `tUSD8` Paymaster:** Gasless private transfers paid in `tUSD8` without introducing a centralized Relayer.
-- **Post-Quantum Note Encryption (`ML-KEM-768` / `qday-pqc-sdk`):** Upgrade X25519 key encapsulation to `ML-KEM-768` alongside QDay's post-quantum SDK.
-- **In-Circuit Verifiable Encryption:** Move encryption integrity inside `transact.circom` via BabyJubJub ECDH + Poseidon duplex AEAD.
-- **Optional Privacy Pools Compliance:** Opt-in association-set membership/non-membership proofs without centralized Guardian or Screener servers.
-- **Multi-Party Trusted Setup Ceremony:** Production Groth16 MPC setup and verified static Merkle snapshots.
+> [!NOTE]
+> `WalletRouteGuard` enforces that disconnected users can only view `/`. Navigating directly to any other route or disconnecting mid-session redirects immediately to `/`.
 
 ---
 
-## Demo Walkthrough (`/`, `/app`, `/receive`, `/pay`, `/send`, `/activity`, `/verify`)
+## Cryptography & Protocol Specs
 
-1. Open `/` and click **Launch App** → `/app`.
-2. Connect MetaMask on **QDay Aevum (`44005`)** and click **Unlock Shielded Identity** (one 0-gas EIP-191 signature).
-3. On `/send`, **Shield** `tUSD8` into `ShieldedPool.sol` (`0` protocol fee).
-4. Generate a `zc1...` QR or stateless `/pay?shielded=zc1...` link on `/receive`, open `/pay`, and send a **Private Transfer** with **Verified Sender (`Ed25519`)** enabled.
-5. Switch accounts on `/activity` to inspect the verified incoming payment, export a **Payment Receipt**, verify it on `/verify`, wipe IndexedDB, and recover identically via MetaMask + `eth_getLogs`, then **Unshield** to any fresh `0x...` address.
+- **Join-Split Circuit (`circuits/transact.circom`):**
+  - Depth-20 Poseidon Merkle tree (`MAX_LEAVES = 1,048,576`), **`26,233` R1CS constraints**, `pot15` Groth16 setup (`transact.wasm` `3.03 MB`, `transact_final.zkey` `11.08 MB`).
+  - **9 locked public inputs** (`0` outputs): `[root, publicInflow, publicOutflow, assetId, extDataHash, inputNullifiers[0..1], outputCommitments[0..1]]`.
+  - Enforces `Num2Bits(64)` amount bounds, `publicInflow * publicOutflow === 0`, zero-fee conservation (`sumIns + publicInflow === sumOuts + publicOutflow`), `extDataHashSquare <== extDataHash * extDataHash`, and fresh independent CSPRNG dummy input credentials.
+- **4-Stack Poseidon Parity:**
+  - Verified bit-identical outputs across **Circom (`circomlib`) ↔ `circomlibjs` ↔ `poseidon-lite` ↔ Solidity `PoseidonT3` (`23,478 B`)** with `ZERO_VALUE = uint256(keccak256("zebracat")) % SNARK_SCALAR_FIELD`.
+- **Deterministic Keys & Addressing (`web/lib/keys.ts`):**
+  - One EIP-191 signature over `RECOVERY_MESSAGE` + `HKDF-SHA256` derives five isolated branches: `spendingKey`, `viewingKey`, clamped X25519 `encPrivKey`/`encPubKey`, Ed25519 `authPrivKey`/`authPubKey`, and AES-256-GCM `backupEncKey`.
+  - Encodes 97-byte Extended Bech32m `zc1…` (`hrp = "zc"`, `limit = 256`) with a `Poseidon3` Identity Fingerprint. Keys are zeroed in memory automatically on `accountsChanged`.
+- **Uniform 384-Byte Ciphertexts (`web/lib/crypto.ts`):**
+  - Every real and 0-amount dummy note is sealed to exactly **384 bytes** (`97B` dual-wrap header + `271B` plaintext + `16B` AES-GCM tag) with AAD binding commitment `C` and header.
+  - Optional `Ed25519` `senderSig` signs `SHA256("zebracat-sender-auth-v1" || chainId || poolAddress || C || amount || assetId || recipientOwnerPubKey || SHA256(memo))`.
 
 ---
 
-## License & Attributions
+## Security Model & Limitations
 
-Licensed under the [MIT License](./LICENSE). See [NOTICE](./NOTICE) for full open-source attributions (`Nimbus Privacy`, `Circom`/`circomlib`/`snarkjs`, `poseidon-solidity`, `poseidon-lite`, `OpenZeppelin`, `wagmi`/`viem`, `@noble/curves`/`@noble/hashes`, `@scure/base`).
+> [!WARNING]
+> Understand the trust boundaries of a zero-relayer testnet architecture before transacting:
+
+1. **EOA Gas-Payer Visibility (`msg.sender`):** Without a centralized Relayer, the connected wallet pays `tQDAY` gas on `ShieldedPool.transact(...)`. Shielded amounts, UTXO links, recipient `zc1…`, memo, and sender `zc1…` stay hidden, while the gas-paying EOA is public on-chain.
+2. **Client-Side `eth_getLogs` Scaling:** Scanning in 1,000-block adaptive chunks with IndexedDB caching works cleanly on testnet, while high-volume pools can experience initial sync latency or RPC rate limits.
+3. **EIP-191 Determinism Assumption:** Deterministic recovery assumes an RFC 6979-compatible EOA signer. Non-deterministic or smart-contract wallets should use the encrypted AES-256-GCM JSON vault backup on `/verify`.
+4. **Off-Chain Encryption Integrity:** `ShieldedPool.sol` binds `encryptedNotesHash` to `extDataHash` in ZK; client-side sender pre-submission verification and recipient `Poseidon4(decryptedNote) === onChainCommitment` checks reject malformed ciphertexts.
+5. **Viewing Bundle & Pause Scope:** Read-Only Viewing Bundles expose decrypted note contents with zero spend power (`spendingKey` and nullifiers are never exported). `ShieldedPool.sol` `pause()` halts new Shields and Transfers only; Unshields remain permanently open.
+
+---
+
+## QDay Mainnet Roadmap
+
+- **Native ERC-4337 `tUSD8` Paymaster:** Gasless private transfers paid in `tUSD8` without a centralized Relayer.
+- **Post-Quantum Note Encryption (`ML-KEM-768`):** Upgrade X25519 key encapsulation alongside QDay's `qday-pqc-sdk`.
+- **In-Circuit Verifiable Encryption:** Move note encryption checks inside `transact.circom` via BabyJubJub ECDH + Poseidon duplex AEAD.
+- **Opt-In Privacy Pools Compliance:** Association-set membership/non-membership proofs without centralized Guardian or Screener servers.
+- **Multi-Party Trusted Setup Ceremony:** Production Groth16 MPC ceremony and verified static Merkle snapshots.
