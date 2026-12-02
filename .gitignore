@@ -1,0 +1,26 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Circuits build & downloaded tools
+circuits/bin/
+circuits/build/
+circuits/*.ptau
+
+# Contracts build & cache
+contracts/artifacts/
+contracts/cache/
+contracts/typechain-types/
+
+# Web build
+web/.next/
+web/out/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
