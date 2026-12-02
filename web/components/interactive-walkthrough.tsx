@@ -9,139 +9,126 @@ import {
   ViewOffIcon,
 } from "@hugeicons/core-free-icons";
 
-type PaymentMode = "private" | "normal" | "shield";
-type ExplorerPerspective = "public" | "audit";
+type ShieldedFlow = "shield" | "transfer" | "unshield";
+type LedgerPerspective = "public" | "recipient";
 type SimStep = 0 | 1 | 2 | 3;
 
-interface ModeConfig {
-  id: PaymentMode;
+interface FlowConfig {
+  id: ShieldedFlow;
   label: string;
   summary: string;
-  transferLabel: string;
+  flowLabel: string;
   amountLabel: string;
-  usesAttesters: boolean;
   publicRows: { key: string; value: string; mono?: boolean; shielded?: boolean }[];
-  auditRows: { key: string; value: string; mono?: boolean }[];
+  recipientRows: { key: string; value: string; mono?: boolean }[];
   stageLabels: [string, string, string];
   completeMessage: string;
 }
 
-const ATTESTERS = [
-  "Guardian 1",
-  "Guardian 2",
-  "Guardian 3",
-  "Screener",
-  "Fee Enclave",
-  "Data Endorser",
-];
-
-const MODE_CONFIG: Record<PaymentMode, ModeConfig> = {
-  private: {
-    id: "private",
-    label: "Private Transfer",
-    summary:
-      "Browser-generated Groth16 proof, six parallel EIP-712 attester signatures, and gasless Relayer settlement hide sender, recipient, and amount on-chain.",
-    transferLabel: "@alice to @bob",
-    amountLabel: "100.00 tUSD8",
-    usesAttesters: true,
-    publicRows: [
-      { key: "Submitter", value: "Relayer (0x71C4…9E2A)", mono: true },
-      { key: "Recipient", value: "Shielded", shielded: true },
-      { key: "Amount", value: "Shielded", shielded: true },
-      { key: "Proof", value: "Groth16 BN254 Verified" },
-      { key: "Commitment", value: "0x9f3a…4c12", mono: true },
-      { key: "Nullifier", value: "0x4b8e…d109", mono: true },
-    ],
-    auditRows: [
-      { key: "Sender", value: "@alice (0x3A19…7C04)", mono: true },
-      { key: "Recipient", value: "@bob (0x8D20…11F8)", mono: true },
-      { key: "Amount", value: "100.00 tUSD8", mono: true },
-      { key: "Disclosure", value: "2-of-3 Guardian Shamir Reconstruction" },
-      { key: "Policy Check", value: "Within 10,000 tUSD8 cap" },
-      { key: "Note Archive", value: "Verified by Data Endorser" },
-    ],
-    stageLabels: [
-      "1. Groth16 Proof (Browser)",
-      "2. 6-of-6 Parallel EIP-712 Attestation",
-      "3. Relayer & On-Chain Settlement",
-    ],
-    completeMessage:
-      "Private transfer settled on QDay Aevum with 6-of-6 attestation and archived encrypted notes.",
-  },
-  normal: {
-    id: "normal",
-    label: "Normal Send",
-    summary:
-      "Direct ERC-20 tUSD8 transfer using UserRegistry Confirmation of Payee before signing. Ideal for public receipts, faucets, and everyday settlement.",
-    transferLabel: "@alice to @bob",
-    amountLabel: "100.00 tUSD8",
-    usesAttesters: false,
-    publicRows: [
-      { key: "Sender", value: "@alice (0x3A19…7C04)", mono: true },
-      { key: "Recipient", value: "@bob (Confirmation of Payee Verified)" },
-      { key: "Amount", value: "100.00 tUSD8", mono: true },
-      { key: "Contract", value: "tUSD8 (0x4565…3483)", mono: true },
-      { key: "Gas Token", value: "Paid in tQDAY" },
-      { key: "Visibility", value: "Public ERC-20 Transfer Event" },
-    ],
-    auditRows: [
-      { key: "Sender", value: "@alice (0x3A19…7C04)", mono: true },
-      { key: "Recipient", value: "@bob (0x8D20…11F8)", mono: true },
-      { key: "Amount", value: "100.00 tUSD8", mono: true },
-      { key: "Registry Check", value: "UserRegistry Handle Match" },
-      { key: "Gas Token", value: "Paid in tQDAY" },
-      { key: "Ledger Record", value: "Public Aevum Explorer Receipt" },
-    ],
-    stageLabels: [
-      "1. Resolve @handle (UserRegistry)",
-      "2. Confirmation of Payee Check",
-      "3. Direct tUSD8 Settlement",
-    ],
-    completeMessage:
-      "Normal tUSD8 transfer confirmed directly on QDay Aevum Explorer.",
-  },
+const FLOW_CONFIG: Record<ShieldedFlow, FlowConfig> = {
   shield: {
     id: "shield",
-    label: "Shield & Unshield",
+    label: "Shield",
     summary:
-      "Move public tUSD8 into ShieldedPool as an encrypted UTXO note commitment, or exit back to any public QDay address without linking sender and receiver.",
-    transferLabel: "Public Pool Entry",
+      "Deposit wallet tUSD8 into ShieldedPool.sol as an encrypted Poseidon UTXO note commitment, paying only tQDAY gas with 0.00 tUSD8 protocol fee.",
+    flowLabel: "Wallet -> ShieldedPool",
     amountLabel: "100.00 tUSD8",
-    usesAttesters: true,
     publicRows: [
-      { key: "Asset Custody", value: "ShieldedPool SafeERC20" },
-      { key: "Public Amount", value: "+100.00 tUSD8 Deposit", mono: true },
-      { key: "Protocol Fee", value: "0.10 tUSD8 (0.10%)", mono: true },
-      { key: "Tree Leaf", value: "Poseidon Merkle Depth 20" },
-      { key: "Root Ring", value: "Updated 512-Root Buffer" },
-      { key: "Output Note", value: "Encrypted via X25519 + AES-GCM" },
+      { key: "Contract Call", value: "tUSD8.approve + ShieldedPool.transact" },
+      { key: "Public Inflow", value: "+100.00 tUSD8", mono: true },
+      { key: "Protocol Fee", value: "0.00 tUSD8 (Gas in tQDAY)", mono: true },
+      { key: "Recipient Address", value: "Shielded (zc1…)", shielded: true },
+      { key: "Event Payload", value: "2 x 384-byte encryptedNotes" },
+      { key: "Merkle Update", value: "Poseidon Depth 20 (512-Root Ring)" },
     ],
-    auditRows: [
-      { key: "Depositor", value: "@alice (0x3A19…7C04)", mono: true },
-      { key: "Shielded Credit", value: "99.90 tUSD8 Note", mono: true },
-      { key: "Fee Enclave", value: "0.10% ProcessPolicy Verified" },
-      { key: "Screener", value: "Address Cleared & Under Cap" },
-      { key: "Note Archive", value: "Persisted Prior to Signing" },
-      { key: "Exit Path", value: "Unlinkable Public Unshield Ready" },
+    recipientRows: [
+      { key: "Shielded Credit", value: "100.00 tUSD8 Note", mono: true },
+      { key: "Owner Key", value: "Poseidon1(spendingKey) Matched" },
+      { key: "Commitment Check", value: "Poseidon4(note) == NewCommitment" },
+      { key: "Leaf Index", value: "0 (Synchronized via eth_getLogs)" },
+      { key: "Local Cache", value: "Encrypted in IndexedDB (backupEncKey)" },
+      { key: "Recovery", value: "Re-derivable via EIP-191 Signature" },
     ],
     stageLabels: [
-      "1. Join-Split Commitment Proof",
-      "2. 6-of-6 Policy & Archive Check",
-      "3. SafeERC20 Custody & Merkle Append",
+      "1. Groth16 Proof (Web Worker)",
+      "2. Pre-Check & MetaMask tQDAY",
+      "3. Custody & NewCommitment Event",
     ],
     completeMessage:
-      "tUSD8 shielded into Poseidon Merkle tree with verified fee policy and note backup.",
+      "100.00 tUSD8 shielded into ShieldedPool with zero protocol fee and uniform 384-byte event ciphertexts.",
+  },
+  transfer: {
+    id: "transfer",
+    label: "Private Transfer",
+    summary:
+      "Send tUSD8 inside the pool to any zc1... address or stateless /pay link using a browser Groth16 proof, uniform 384-byte event notes, and optional Ed25519 sender signature.",
+    flowLabel: "zc1…alice -> zc1…bob",
+    amountLabel: "50.00 tUSD8",
+    publicRows: [
+      { key: "Gas Payer", value: "MetaMask EOA (tQDAY Gas)" },
+      { key: "Shielded Recipient", value: "Hidden (X25519 Encrypted)", shielded: true },
+      { key: "Shielded Amount", value: "Hidden inside Poseidon C", shielded: true },
+      { key: "Protocol Fee", value: "0.00 tUSD8", mono: true },
+      { key: "Proof", value: "Groth16 BN254 (9 Public Signals)" },
+      { key: "Event Payload", value: "2 x 384-byte padded ciphertexts" },
+    ],
+    recipientRows: [
+      { key: "Recipient", value: "Bob (zc1q… Decrypted via X25519)", mono: true },
+      { key: "Amount", value: "50.00 tUSD8 (+50.00 Change)", mono: true },
+      { key: "Commitment Check", value: "Poseidon4(note) == onChainCommitment" },
+      { key: "Sender Attribution", value: "Verified Sender: Alice (Ed25519)" },
+      { key: "Outgoing History", value: "Recoverable via viewingKey" },
+      { key: "Receipt Export", value: "Verifiable against eth_getLogs" },
+    ],
+    stageLabels: [
+      "1. Groth16 Proof + Pre-Check",
+      "2. Direct MetaMask Submission",
+      "3. eth_getLogs & Ed25519 Verify",
+    ],
+    completeMessage:
+      "Private transfer settled on QDay Aevum with zero backend servers and cryptographic sender verification.",
+  },
+  unshield: {
+    id: "unshield",
+    label: "Unshield",
+    summary:
+      "Withdraw shielded tUSD8 back to any 0x... address without linking the withdrawal to prior shielded transfers or input notes. Always open even if deposits pause.",
+    flowLabel: "ShieldedPool -> 0x…fresh",
+    amountLabel: "50.00 tUSD8",
+    publicRows: [
+      { key: "Public Outflow", value: "50.00 tUSD8 to 0x…fresh", mono: true },
+      { key: "Protocol Fee", value: "0.00 tUSD8", mono: true },
+      { key: "Source Input Note", value: "Unlinkable (Zero-Knowledge)", shielded: true },
+      { key: "Nullifier", value: "nullifierSpent[nf] = true", mono: true },
+      { key: "Dummy Outputs", value: "2 x 384-byte indistinguishable blobs" },
+      { key: "Pause Safety", value: "Never blocked by Pausable()" },
+    ],
+    recipientRows: [
+      { key: "Destination Wallet", value: "0x…fresh (Exact +50.00 tUSD8)", mono: true },
+      { key: "Input Note Status", value: "Marked Spent via NewNullifier" },
+      { key: "ExtData Binding", value: "extDataHashSquare Checked in ZK" },
+      { key: "Root Verification", value: "Checked in 512-Root Ring Buffer" },
+      { key: "Explorer Proof", value: "Confirmed via BN254 ecPairing" },
+      { key: "Local Balance", value: "Updated in IndexedDB Cache" },
+    ],
+    stageLabels: [
+      "1. Merkle Path & Groth16 Proof",
+      "2. Nullifier & ExtData Check",
+      "3. Exact SafeERC20 Settlement",
+    ],
+    completeMessage:
+      "50.00 tUSD8 unshielded to public wallet with zero fee deduction and full UTXO unlinkability.",
   },
 };
 
 export function InteractiveWalkthrough() {
-  const [mode, setMode] = useState<PaymentMode>("private");
-  const [perspective, setPerspective] = useState<ExplorerPerspective>("public");
+  const [flow, setFlow] = useState<ShieldedFlow>("transfer");
+  const [perspective, setPerspective] = useState<LedgerPerspective>("public");
   const [simStep, setSimStep] = useState<SimStep>(0);
   const [isRunning, setIsRunning] = useState(false);
   const timersRef = useRef<number[]>([]);
 
-  const activeMode = MODE_CONFIG[mode];
+  const activeFlow = FLOW_CONFIG[flow];
 
   function clearTimers() {
     for (const id of timersRef.current) {
@@ -154,11 +141,11 @@ export function InteractiveWalkthrough() {
     return () => clearTimers();
   }, []);
 
-  function handleModeChange(nextMode: PaymentMode) {
+  function handleFlowChange(nextFlow: ShieldedFlow) {
     clearTimers();
     setIsRunning(false);
     setSimStep(0);
-    setMode(nextMode);
+    setFlow(nextFlow);
   }
 
   function handleSimulate() {
@@ -189,16 +176,16 @@ export function InteractiveWalkthrough() {
   }
 
   const rows =
-    perspective === "public" ? activeMode.publicRows : activeMode.auditRows;
+    perspective === "public" ? activeFlow.publicRows : activeFlow.recipientRows;
 
   const statusText =
     simStep === 0
-      ? "Ready to simulate transaction flow."
+      ? "Ready to inspect transaction stages."
       : simStep === 1
-        ? `Running ${activeMode.stageLabels[0]}…`
+        ? `Running ${activeFlow.stageLabels[0]}…`
         : simStep === 2
-          ? `Running ${activeMode.stageLabels[1]}…`
-          : activeMode.completeMessage;
+          ? `Running ${activeFlow.stageLabels[1]}…`
+          : activeFlow.completeMessage;
 
   return (
     <section
@@ -212,50 +199,47 @@ export function InteractiveWalkthrough() {
               See what settles on-chain.
             </h2>
             <p className="mt-4 max-w-[44ch] text-[16px] leading-[1.6] text-[var(--fg-muted)] text-pretty">
-              Inspect how a{" "}
-              <span className="font-mono text-[15px] tabular-nums text-[var(--fg)]">
-                100.00{" "}
-                <span translate="no">tUSD8</span>
+              Compare what public observers see on{" "}
+              <span translate="no">QDay Aevum</span> Explorer versus what the
+              recipient browser decrypts and verifies locally using{" "}
+              <span className="font-mono text-[14px] text-[var(--fg)]">
+                Poseidon4
               </span>{" "}
-              payment from{" "}
-              <span translate="no" className="font-mono text-[15px]">
-                @alice
-              </span>{" "}
-              to{" "}
-              <span translate="no" className="font-mono text-[15px]">
-                @bob
-              </span>{" "}
-              behaves across payment modes and authorized audit views.
+              and{" "}
+              <span className="font-mono text-[14px] text-[var(--fg)]">
+                Ed25519
+              </span>
+              .
             </p>
 
             <div
               role="tablist"
-              aria-label="Payment mode"
+              aria-label="Shielded transaction flow"
               className="mt-8 inline-flex w-full flex-wrap gap-1 rounded-[10px] border border-[var(--border)] bg-[var(--bg-subtle)] p-1 sm:w-auto"
             >
-              {(["private", "normal", "shield"] as PaymentMode[]).map((id) => {
-                const selected = mode === id;
+              {(["shield", "transfer", "unshield"] as ShieldedFlow[]).map((id) => {
+                const selected = flow === id;
                 return (
                   <button
                     key={id}
                     type="button"
                     role="tab"
                     aria-selected={selected}
-                    onClick={() => handleModeChange(id)}
-                    className={`h-9 flex-1 rounded-[6px] px-3 text-[13px] font-medium whitespace-nowrap transition-[transform,background-color,color,box-shadow] duration-150 ease-out active:scale-[0.96] sm:flex-initial ${
+                    onClick={() => handleFlowChange(id)}
+                    className={`h-9 flex-1 cursor-pointer rounded-[6px] px-3 text-[13px] font-medium whitespace-nowrap transition-[transform,background-color,color,box-shadow] duration-150 ease-out active:scale-[0.96] sm:flex-initial ${
                       selected
                         ? "bg-[var(--bg-elevated)] text-[var(--fg)] shadow-[0_1px_2px_rgba(0,0,0,0.08)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.12)]"
                         : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
                     }`}
                   >
-                    {MODE_CONFIG[id].label}
+                    {FLOW_CONFIG[id].label}
                   </button>
                 );
               })}
             </div>
 
             <p className="mt-5 min-h-[4.5rem] max-w-[44ch] text-[15px] leading-[1.6] text-[var(--fg-muted)] text-pretty">
-              {activeMode.summary}
+              {activeFlow.summary}
             </p>
 
             <div className="mt-6 flex items-center gap-3">
@@ -263,13 +247,13 @@ export function InteractiveWalkthrough() {
                 type="button"
                 onClick={handleSimulate}
                 disabled={isRunning}
-                className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[var(--cta-bg)] px-5 text-[14px] font-medium text-[var(--cta-fg)] transition-[transform,opacity] duration-150 ease-out hover:opacity-90 active:scale-[0.96] disabled:cursor-wait disabled:opacity-70"
+                className="inline-flex h-11 cursor-pointer items-center justify-center rounded-[10px] bg-[var(--cta-bg)] px-5 text-[14px] font-medium text-[var(--cta-fg)] transition-[transform,opacity] duration-150 ease-out hover:opacity-90 active:scale-[0.96] disabled:cursor-wait disabled:opacity-70"
               >
                 {isRunning
                   ? "Simulating…"
                   : simStep === 3
                     ? "Reset Simulation"
-                    : "Simulate Transaction"}
+                    : "Simulate Flow"}
               </button>
             </div>
           </div>
@@ -292,13 +276,13 @@ export function InteractiveWalkthrough() {
                       translate="no"
                       className="text-[14px] font-medium text-[var(--fg)]"
                     >
-                      {activeMode.transferLabel}
+                      {activeFlow.flowLabel}
                     </span>
                     <span
                       translate="no"
                       className="font-mono text-[13px] tabular-nums text-[var(--fg-muted)]"
                     >
-                      {activeMode.amountLabel}
+                      {activeFlow.amountLabel}
                     </span>
                   </div>
                 </div>
@@ -312,7 +296,7 @@ export function InteractiveWalkthrough() {
                     type="button"
                     onClick={() => setPerspective("public")}
                     aria-pressed={perspective === "public"}
-                    className={`inline-flex h-8 items-center gap-1.5 rounded-[6px] px-2.5 text-[12px] font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.96] ${
+                    className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] px-2.5 text-[12px] font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.96] ${
                       perspective === "public"
                         ? "bg-[var(--bg-elevated)] text-[var(--fg)] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
                         : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
@@ -329,10 +313,10 @@ export function InteractiveWalkthrough() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setPerspective("audit")}
-                    aria-pressed={perspective === "audit"}
-                    className={`inline-flex h-8 items-center gap-1.5 rounded-[6px] px-2.5 text-[12px] font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.96] ${
-                      perspective === "audit"
+                    onClick={() => setPerspective("recipient")}
+                    aria-pressed={perspective === "recipient"}
+                    className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] px-2.5 text-[12px] font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.96] ${
+                      perspective === "recipient"
                         ? "bg-[var(--bg-elevated)] text-[var(--fg)] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
                         : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
                     }`}
@@ -344,7 +328,7 @@ export function InteractiveWalkthrough() {
                       color="currentColor"
                       aria-hidden="true"
                     />
-                    Authorized Audit View
+                    Recipient & Receipt View
                   </button>
                 </div>
               </div>
@@ -375,7 +359,7 @@ export function InteractiveWalkthrough() {
 
               <div className="border-t border-[var(--border)] bg-[var(--bg-subtle)]/60 px-5 py-4">
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  {activeMode.stageLabels.map((stage, idx) => {
+                  {activeFlow.stageLabels.map((stage, idx) => {
                     const stepIndex = (idx + 1) as SimStep;
                     const done = simStep >= stepIndex;
                     const active = isRunning && simStep === stepIndex;
@@ -406,39 +390,6 @@ export function InteractiveWalkthrough() {
                     );
                   })}
                 </div>
-
-                {activeMode.usesAttesters ? (
-                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {ATTESTERS.map((attester) => {
-                      const signed = simStep >= 2;
-                      return (
-                        <div
-                          key={attester}
-                          className={`flex items-center justify-between rounded-[6px] border px-2.5 py-1.5 text-[12px] transition-[border-color,color,background-color] duration-150 ${
-                            signed
-                              ? "border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--fg)]"
-                              : "border-[var(--border)] text-[var(--fg-muted)]"
-                          }`}
-                        >
-                          <span className="truncate">{attester}</span>
-                          {signed ? (
-                            <HugeiconsIcon
-                              icon={Tick02Icon}
-                              size={13}
-                              strokeWidth={2}
-                              color="currentColor"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <span className="font-mono text-[11px] text-[var(--fg-subtle)]">
-                              EIP-712
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : null}
 
                 <p
                   aria-live="polite"

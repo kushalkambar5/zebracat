@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 
 export function HeroSection() {
   return (
@@ -31,27 +32,29 @@ export function HeroSection() {
             <br />
             payment partner.
           </h1>
-          <p className="mt-5 max-w-[520px] text-[17px] leading-[1.55] text-[var(--fg-muted)] text-pretty sm:text-[18px]">
-            Send everyday{" "}
+          <p className="mt-5 max-w-[540px] text-[17px] leading-[1.55] text-[var(--fg-muted)] text-pretty sm:text-[18px]">
+            Zero-infrastructure private{" "}
             <span translate="no" className="font-medium text-[var(--fg)]">
               tUSD8
             </span>{" "}
-            payments or zero-knowledge shielded transfers on{" "}
-            <span translate="no">QDay Aevum</span>, backed by six independent
-            attesters and verifiable compliance.
+            payments on <span translate="no">QDay Aevum</span> with client-side{" "}
+            <span translate="no">Groth16</span> proofs, deterministic{" "}
+            <span translate="no">EIP-191</span> identity recovery, and{" "}
+            <span className="font-mono text-[16px] text-[var(--fg)]">0</span>{" "}
+            protocol fees.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <a
-              href="#walkthrough"
+            <Link
+              href="/app"
               className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[var(--cta-bg)] px-6 text-[15px] font-medium text-[var(--cta-fg)] transition-[transform,opacity] duration-150 ease-out hover:opacity-90 active:scale-[0.96]"
             >
-              Explore Private Flow
-            </a>
+              Launch App
+            </Link>
             <a
-              href="#architecture"
+              href="#walkthrough"
               className="inline-flex h-11 items-center justify-center rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg)]/80 px-6 text-[15px] font-medium text-[var(--fg)] backdrop-blur-sm transition-[transform,background-color,border-color] duration-150 ease-out hover:bg-[var(--bg-subtle)] active:scale-[0.96]"
             >
-              Read Architecture
+              Explore Private Flow
             </a>
           </div>
         </div>

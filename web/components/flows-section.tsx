@@ -1,51 +1,50 @@
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Key01Icon, SentIcon, Shield02Icon } from "@hugeicons/core-free-icons";
+import { ArrowDownLeft01Icon, SentIcon, Shield02Icon } from "@hugeicons/core-free-icons";
 
-const PAYMENT_MODES = [
+const SHIELDED_FLOWS = [
   {
-    title: "Normal Payments",
-    icon: SentIcon,
-    description:
-      "Send tUSD8 directly to wallet addresses or registered @handles with Confirmation of Payee via UserRegistry, scannable QR codes, and shareable payment links.",
-  },
-  {
-    title: "Shielded Transfers",
+    title: "Shield",
     icon: Shield02Icon,
     description:
-      "Deposit tUSD8 into ShieldedPool, transfer privately inside the pool using browser-generated Groth16 proofs and gasless Relayer submission, or unshield to any public QDay address.",
+      "Move wallet tUSD8 into ShieldedPool.sol as an encrypted Poseidon UTXO note commitment, paying only tQDAY gas via MetaMask with zero protocol fee deduction.",
   },
   {
-    title: "Selective Disclosure",
-    icon: Key01Icon,
+    title: "Private Transfer",
+    icon: SentIcon,
     description:
-      "Three Guardians hold 2-of-3 Shamir shares of viewing keys for authorized receipt reconstruction, while the Screener enforces blocklist and spend-cap policy before signing.",
+      "Pay any zc1... address or stateless /pay link using a browser-generated Groth16 proof, uniform 384-byte X25519 ciphertexts in events, and optional Ed25519 sender attribution.",
+  },
+  {
+    title: "Unshield",
+    icon: ArrowDownLeft01Icon,
+    description:
+      "Exit shielded tUSD8 back to any public 0x... address without linking input notes or shielded balances on-chain. Unshields remain permanently unblocked even if deposits are paused.",
   },
 ];
 
-export function ModesSection() {
+export function FlowsSection() {
   return (
     <section
-      id="payments"
+      id="flows"
       className="border-t border-[var(--border)] py-24 sm:py-32"
     >
       <div className="mx-auto max-w-[1280px] px-6 sm:px-10">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16">
           <div className="lg:col-span-5">
             <h2 className="text-[clamp(2rem,3.5vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.025em] text-[var(--fg)] text-balance">
-              One wallet for everyday and shielded{" "}
-              <span translate="no">tUSD8</span>.
+              Private <span translate="no">tUSD8</span> payments without backend servers.
             </h2>
             <p className="mt-5 max-w-[44ch] text-[16px] leading-[1.6] text-[var(--fg-muted)] text-pretty">
-              Public stablecoin ledgers expose payroll, vendor invoices, and
-              treasury balances to anyone watching the chain.{" "}
-              <span translate="no">Zebracat</span> unifies familiar consumer
-              checkout with a compliant shielded pool built for{" "}
-              <span translate="no">QDay Aevum</span>.
+              Transparent stablecoin transfers expose payroll, vendor invoices,
+              and treasury balances on-chain.{" "}
+              <span translate="no">Zebracat</span> runs completely between your
+              browser and <span translate="no">QDay Aevum</span> smart
+              contracts—zero relayers, zero indexers, and zero protocol fees.
             </p>
           </div>
 
           <div className="divide-y divide-[var(--border)] border-y border-[var(--border)] lg:col-span-7">
-            {PAYMENT_MODES.map((item) => (
+            {SHIELDED_FLOWS.map((item) => (
               <div
                 key={item.title}
                 className="grid grid-cols-1 gap-4 py-8 sm:grid-cols-12 sm:gap-6"

@@ -1,41 +1,31 @@
 const ARCHITECTURE_LAYERS = [
   {
-    name: "Client Device",
+    name: "Layer 1 — Client Device (Browser)",
     detail:
-      "Derives spending, viewing, and X25519 encryption keys from a single wallet signature, generates 2-in-2-out Join-Split Groth16 proofs in the browser, and stores encrypted notes locally in IndexedDB.",
+      "Derives spending, viewing, X25519 encryption, and Ed25519 sender-auth keys locally from one EIP-191 signature via HKDF-SHA256, proves 2-in-2-out Join-Split circuits in a Web Worker, scans ShieldedPool logs via eth_getLogs, and stores encrypted notes in ownerPubKey-namespaced IndexedDB.",
   },
   {
-    name: "Six Required Attesters",
+    name: "Layer 2 — QDay Aevum Contracts (44005)",
     detail:
-      "Three Guardians hold 2-of-3 Shamir viewing-key shares, Screener enforces blocklist and spend-cap policy, Fee Enclave checks protocol fee escrow, and Data Endorser archives encrypted notes before signing.",
-  },
-  {
-    name: "QDay Aevum Contracts",
-    detail:
-      "ShieldedPool.sol maintains a depth-20 Poseidon Merkle tree with a 512-root ring buffer and native nullifier mappings alongside AttesterRegistry.sol, Groth16Verifier.sol, and UserRegistry.sol.",
-  },
-  {
-    name: "Gasless Relayer & Indexer",
-    detail:
-      "Relayer simulates transactions via eth_call and pays tQDAY gas with submitter == msg.sender front-run protection, while Indexer mirrors Poseidon Merkle paths and serves archived notes.",
+      "Two minimal Solidity contracts—ShieldedPool.sol and Groth16Verifier.sol—verify BN254 pairing proofs over 9 public signals, maintain a depth-20 PoseidonT3 tree with a 512-root ring buffer, track nullifierSpent in O(1) storage, settle tUSD8 with 0 protocol fee, and emit 384-byte encrypted notes directly in events.",
   },
 ];
 
-const COMPLIANCE_GUARANTEES = [
+const PROTOCOL_GUARANTEES = [
   {
-    title: "Unanimous 6-of-6 Quorum",
+    title: "Zero Servers & 0% Protocol Fee",
     description:
-      "Every private transaction requires six distinct EIP-712 ECDSA signatures verified on-chain. Any single attester refusal halts submission with a plain-language reason.",
+      "No Relayer, Indexer, Guardian, Screener, or archive servers exist. Users submit transactions directly through MetaMask paying tQDAY gas, with zero fee deduction from shielded balances.",
   },
   {
-    title: "Archive Before Signing",
+    title: "Deterministic EIP-191 Recovery",
     description:
-      "The Data Endorser verifies the keccak256 digest of encrypted output notes and persists them durably before signing so recipients can always recover funds.",
+      "A single fixed MetaMask signature regenerates the identical zc1... identity and full shielded history from on-chain eth_getLogs after wiping browser storage or switching devices.",
   },
   {
-    title: "Fail-Closed Spend Guardrails",
+    title: "Verified Senders & Open Unshields",
     description:
-      "The Screener checks public counterparties on Shield and Unshield flows and enforces the 10,000 tUSD8 single-transaction policy cap prior to attestation.",
+      "Recipients verify Poseidon4(note) == onChainCommitment and Ed25519 senderSig bound to commitment C, while ShieldedPool Pausable controls never block Unshield withdrawals.",
   },
 ];
 
@@ -48,14 +38,17 @@ export function ArchitectureSection() {
       <div className="mx-auto max-w-[1280px] px-6 sm:px-10">
         <div className="max-w-[680px]">
           <h2 className="text-[clamp(2rem,3.5vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.025em] text-[var(--fg)] text-balance">
-            Four layers from browser proof to settlement.
+            Two layers from browser proof to settlement.
           </h2>
           <p className="mt-4 text-[16px] leading-[1.6] text-[var(--fg-muted)] text-pretty">
-            <span translate="no">Zebracat</span> adapts the{" "}
-            <span translate="no">Nimbus Privacy</span> 6-attester architecture
-            natively to <span translate="no">QDay Aevum</span> EVM using O(1)
-            nullifier mappings, EIP-712 ECDSA verification, and on-chain{" "}
-            <span translate="no">BN254</span> Groth16 pairing checks.
+            <span translate="no">Zebracat</span> adapts{" "}
+            <span translate="no">Nimbus Privacy</span> natively onto{" "}
+            <span translate="no">QDay Aevum</span> EVM—replacing all off-chain
+            relayer and indexer infrastructure with{" "}
+            <span className="font-mono text-[14px]">eth_getLogs</span> event
+            scanning,{" "}
+            <span className="font-mono text-[14px]">IndexedDB</span> caching,
+            and on-chain <span translate="no">BN254</span> Groth16 verification.
           </p>
         </div>
 
@@ -68,7 +61,7 @@ export function ArchitectureSection() {
               <h3 className="text-[19px] font-medium tracking-[-0.015em] text-[var(--fg)]">
                 {layer.name}
               </h3>
-              <p className="mt-3 max-w-[52ch] text-[15px] leading-[1.65] text-[var(--fg-muted)] text-pretty">
+              <p className="mt-3 max-w-[54ch] text-[15px] leading-[1.65] text-[var(--fg-muted)] text-pretty">
                 {layer.detail}
               </p>
             </div>
@@ -76,10 +69,10 @@ export function ArchitectureSection() {
         </div>
 
         <div
-          id="compliance"
+          id="guarantees"
           className="mt-14 grid grid-cols-1 gap-8 border-t border-[var(--border)] pt-12 md:grid-cols-3"
         >
-          {COMPLIANCE_GUARANTEES.map((item) => (
+          {PROTOCOL_GUARANTEES.map((item) => (
             <div key={item.title}>
               <h3 className="text-[16px] font-medium tracking-[-0.01em] text-[var(--fg)]">
                 {item.title}

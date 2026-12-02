@@ -3,19 +3,30 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon, Menu01Icon } from "@hugeicons/core-free-icons";
 import { ConnectWalletButton } from "./connect-wallet-button";
 import { ThemeToggle } from "./theme-toggle";
 
-const NAV_LINKS = [
-  { label: "Payments", href: "#payments" },
+const LANDING_LINKS = [
+  { label: "Shielded Flows", href: "#flows" },
   { label: "Interactive Flow", href: "#walkthrough" },
   { label: "Architecture", href: "#architecture" },
   { label: "Network", href: "#network" },
 ];
 
+const APP_LINKS = [
+  { label: "Dashboard", href: "/app" },
+  { label: "Send", href: "/send" },
+  { label: "Receive", href: "/receive" },
+  { label: "Activity", href: "/activity" },
+  { label: "Verify", href: "/verify" },
+];
+
 export function Navbar() {
+  const pathname = usePathname();
+  const isLanding = pathname === "/";
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -39,10 +50,12 @@ export function Navbar() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [mobileOpen]);
 
+  const navItems = isLanding ? LANDING_LINKS : APP_LINKS;
+
   return (
     <header
       className={`fixed inset-x-0 top-0 z-40 transition-[background-color,border-color,backdrop-filter] duration-200 ease-out ${
-        scrolled || mobileOpen
+        scrolled || mobileOpen || !isLanding
           ? "border-b border-[var(--border)] bg-[var(--bg)]/85 backdrop-blur-md"
           : "border-b border-transparent bg-transparent"
       }`}
@@ -70,18 +83,43 @@ export function Navbar() {
 
         <nav
           aria-label="Primary navigation"
-          className="hidden items-center gap-7 md:flex"
+          className="hidden items-center gap-6 md:flex"
         >
-          {NAV_LINKS.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className="text-[14px] font-medium text-[var(--fg-muted)] transition-colors duration-150 hover:text-[var(--fg)]"
-            >
-              {item.label}
-            </a>
-          ))}
+          {navItems.map((item) => {
+            const active = !isLanding && pathname === item.href;
+            return isLanding ? (
+              <a
+                key={item.href}
+                href={item.href}
+                className="text-[14px] font-medium text-[var(--fg-muted)] transition-colors duration-150 hover:text-[var(--fg)]"
+              >
+                {item.label}
+              </a>
+            ) : (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`text-[14px] font-medium transition-colors duration-150 ${
+                  active
+                    ? "text-[var(--fg)] underline decoration-[var(--accent)] decoration-2 underline-offset-8"
+                    : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+
           <div className="flex items-center gap-2.5 pl-1">
+            {isLanding ? (
+              <Link
+                href="/app"
+                className="inline-flex h-10 items-center justify-center rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg)]/80 px-4 text-[14px] font-medium text-[var(--fg)] transition-[background-color,border-color] duration-150 hover:bg-[var(--bg-subtle)]"
+              >
+                Launch App
+              </Link>
+            ) : null}
             <ThemeToggle />
             <ConnectWalletButton />
           </div>
@@ -117,16 +155,40 @@ export function Navbar() {
             aria-label="Mobile navigation"
             className="flex flex-col divide-y divide-[var(--border)]"
           >
-            {NAV_LINKS.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
+            {navItems.map((item) =>
+              isLanding ? (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  className="flex min-h-[44px] items-center text-[15px] font-medium text-[var(--fg)] transition-colors duration-150 hover:text-[var(--fg-muted)]"
+                >
+                  {item.label}
+                </a>
+              ) : (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  className={`flex min-h-[44px] items-center text-[15px] font-medium transition-colors duration-150 ${
+                    pathname === item.href
+                      ? "text-[var(--fg)]"
+                      : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              )
+            )}
+            {isLanding ? (
+              <Link
+                href="/app"
                 onClick={() => setMobileOpen(false)}
-                className="flex min-h-[44px] items-center text-[15px] font-medium text-[var(--fg)] transition-colors duration-150 hover:text-[var(--fg-muted)]"
+                className="flex min-h-[44px] items-center text-[15px] font-medium text-[var(--accent)]"
               >
-                {item.label}
-              </a>
-            ))}
+                Launch App
+              </Link>
+            ) : null}
           </nav>
           <div className="mt-4 pt-2">
             <ConnectWalletButton

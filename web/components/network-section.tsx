@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Copy01Icon, Link01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { isPoolConfigured, SHIELDED_POOL_ADDRESS } from "@/lib/wagmi";
 
 interface NetworkRow {
   label: string;
@@ -12,43 +14,55 @@ interface NetworkRow {
   mono?: boolean;
 }
 
-const NETWORK_ROWS: NetworkRow[] = [
-  {
-    label: "Network",
-    value: "QDay Aevum Testnet",
-  },
-  {
-    label: "Chain ID",
-    value: "44005 (0xABE5)",
-    copyValue: "44005",
-    mono: true,
-  },
-  {
-    label: "RPC Endpoint",
-    value: "https://rpc-test.qday.info",
-    copyValue: "https://rpc-test.qday.info",
-    mono: true,
-  },
-  {
-    label: "Block Explorer",
-    value: "https://explorer-test.qday.info/",
-    href: "https://explorer-test.qday.info/",
-    mono: true,
-  },
-  {
-    label: "Test Stablecoin (tUSD8)",
-    value: "0x456569838f1d43009A91ebA4263147Afd7233483",
-    copyValue: "0x456569838f1d43009A91ebA4263147Afd7233483",
-    mono: true,
-  },
-  {
-    label: "ZK Verification",
-    value: "On-chain Groth16 via BN254 precompiles (0x06, 0x08)",
-  },
-];
-
 export function NetworkSection() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const poolReady = isPoolConfigured();
+
+  const networkRows: NetworkRow[] = [
+    {
+      label: "Network",
+      value: "QDay Aevum Testnet",
+    },
+    {
+      label: "Chain ID",
+      value: "44005 (0xABE5)",
+      copyValue: "44005",
+      mono: true,
+    },
+    {
+      label: "RPC Endpoint",
+      value: "https://rpc-test.qday.info",
+      copyValue: "https://rpc-test.qday.info",
+      mono: true,
+    },
+    {
+      label: "Block Explorer",
+      value: "https://explorer-test.qday.info/",
+      href: "https://explorer-test.qday.info/",
+      mono: true,
+    },
+    {
+      label: "Test Stablecoin (tUSD8)",
+      value: "0x456569838f1d43009A91ebA4263147Afd7233483",
+      copyValue: "0x456569838f1d43009A91ebA4263147Afd7233483",
+      mono: true,
+    },
+    {
+      label: "ShieldedPool Contract",
+      value: poolReady ? SHIELDED_POOL_ADDRESS : "Pending QDay Aevum deployment",
+      copyValue: poolReady ? SHIELDED_POOL_ADDRESS : undefined,
+      href: poolReady ? `https://explorer-test.qday.info/address/${SHIELDED_POOL_ADDRESS}` : undefined,
+      mono: poolReady,
+    },
+    {
+      label: "Protocol Fee",
+      value: "0 tUSD8 (gas paid in tQDAY)",
+    },
+    {
+      label: "ZK Verification",
+      value: "On-chain Groth16 via BN254 precompiles (0x06, 0x07, 0x08)",
+    },
+  ];
 
   async function handleCopy(label: string, text: string) {
     try {
@@ -74,7 +88,8 @@ export function NetworkSection() {
           </h2>
           <p className="mt-4 text-[16px] leading-[1.6] text-[var(--fg-muted)] text-pretty">
             Verified <span translate="no">BN254</span> precompiles (
-            <span className="font-mono text-[14px]">ecAdd 0x06</span> and{" "}
+            <span className="font-mono text-[14px]">ecAdd 0x06</span>,{" "}
+            <span className="font-mono text-[14px]">ecMul 0x07</span>, and{" "}
             <span className="font-mono text-[14px]">ecPairing 0x08</span>)
             support native on-chain <span translate="no">Groth16</span>{" "}
             verification alongside official{" "}
@@ -83,7 +98,7 @@ export function NetworkSection() {
         </div>
 
         <dl className="mt-12 divide-y divide-[var(--border)] border-y border-[var(--border)]">
-          {NETWORK_ROWS.map((row) => {
+          {networkRows.map((row) => {
             const isCopied = copiedKey === row.label;
             return (
               <div
@@ -130,7 +145,7 @@ export function NetworkSection() {
                       type="button"
                       onClick={() => handleCopy(row.label, row.copyValue!)}
                       aria-label={`Copy ${row.label}`}
-                      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 text-[12px] font-medium text-[var(--fg)] transition-[transform,background-color,border-color] duration-150 ease-out hover:border-[var(--border-strong)] active:scale-[0.96]"
+                      className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 text-[12px] font-medium text-[var(--fg)] transition-[transform,background-color,border-color] duration-150 ease-out hover:border-[var(--border-strong)] active:scale-[0.96]"
                     >
                       <HugeiconsIcon
                         icon={isCopied ? Tick02Icon : Copy01Icon}
@@ -155,21 +170,22 @@ export function NetworkSection() {
         <div className="mt-20 flex flex-col justify-between gap-8 border-t border-[var(--border)] pt-16 sm:flex-row sm:items-end">
           <div className="max-w-[540px]">
             <h2 className="text-[clamp(1.75rem,3vw,2.35rem)] font-medium leading-[1.15] tracking-[-0.025em] text-[var(--fg)] text-balance">
-              Private stablecoin payments, ready to inspect.
+              Private stablecoin payments, ready in your browser.
             </h2>
             <p className="mt-3 text-[15px] leading-[1.6] text-[var(--fg-muted)] text-pretty">
-              Walk through the shielded transaction flow above or request
-              testnet tokens from the official <span translate="no">QDay</span>{" "}
-              faucet.
+              Launch the wallet to shield <span translate="no">tUSD8</span>,
+              share <span className="font-mono text-[14px]">zc1…</span> payment
+              links, or request testnet tokens from the official{" "}
+              <span translate="no">QDay</span> faucet.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <a
-              href="#walkthrough"
+            <Link
+              href="/app"
               className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[var(--cta-bg)] px-6 text-[15px] font-medium text-[var(--cta-fg)] transition-[transform,opacity] duration-150 ease-out hover:opacity-90 active:scale-[0.96]"
             >
-              Try Interactive Flow
-            </a>
+              Launch App
+            </Link>
             <a
               href="https://faucet.qday.info/en"
               target="_blank"

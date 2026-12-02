@@ -2,18 +2,20 @@ import Image from "next/image";
 import Link from "next/link";
 
 const FOOTER_LINKS = [
-  { label: "Payments", href: "#payments", external: false },
-  { label: "Interactive Flow", href: "#walkthrough", external: false },
-  { label: "Architecture", href: "#architecture", external: false },
+  { label: "Dashboard", href: "/app", external: false, route: true },
+  { label: "Receive", href: "/receive", external: false, route: true },
+  { label: "Architecture", href: "/#architecture", external: false, route: true },
   {
     label: "QDay Explorer",
     href: "https://explorer-test.qday.info/",
     external: true,
+    route: false,
   },
   {
     label: "Testnet Faucet",
     href: "https://faucet.qday.info/en",
     external: true,
+    route: false,
   },
 ];
 
@@ -61,13 +63,13 @@ export function Footer() {
                 {item.label}
               </a>
             ) : (
-              <a
+              <Link
                 key={item.label}
                 href={item.href}
                 className="text-[14px] text-[var(--fg-muted)] transition-colors duration-150 hover:text-[var(--fg)]"
               >
                 {item.label}
-              </a>
+              </Link>
             )
           )}
         </nav>
