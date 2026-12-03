@@ -3,10 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link01Icon } from "@hugeicons/core-free-icons";
+import { QrCode } from "lucide-react";
 import { isAddress, type Address, type Hex } from "viem";
 import { useChainId, useConnection, useReadContract, useWriteContract } from "wagmi";
 import { AppShell, useMounted } from "@/components/app-shell";
 import { ConnectWalletButton } from "@/components/connect-wallet-button";
+import { QrScannerModal } from "@/components/qr-scanner-modal";
 import { useShieldedWallet } from "@/components/shielded-wallet-provider";
 import { MAX_MEMO_BYTES_ANONYMOUS, MAX_MEMO_BYTES_AUTHENTICATED } from "@/lib/crypto";
 import {
@@ -22,6 +24,7 @@ import {
   isValidShieldedAddress,
 } from "@/lib/keys";
 import { buildMergeNotesPlan, selectNotesForSpend } from "@/lib/notes";
+import type { ParsedPaymentQr } from "@/lib/qr";
 import {
   fetchRelayerStatus,
   submitViaRelayer,
@@ -67,6 +70,7 @@ export function SendView() {
   const [txError, setTxError] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<Hex | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [qrScannerOpen, setQrScannerOpen] = useState(false);
 
   const [relayerStatus, setRelayerStatus] = useState<RelayerStatus | null>(null);
 
@@ -140,6 +144,18 @@ export function SendView() {
     setTxError(null);
     setTxHash(null);
     setStageText(null);
+  }
+
+  function handleQrScan(payload: ParsedPaymentQr) {
+    setRecipientShielded(payload.shieldedAddress);
+    if (payload.amount) {
+      setAmountInput(payload.amount);
+    }
+    if (payload.memo) {
+      setMemoInput(payload.memo);
+    }
+    setTxError(null);
+    setTxHash(null);
   }
 
   async function executeMergeNotes() {
@@ -567,14 +583,25 @@ export function SendView() {
                 >
                   Recipient Address
                 </label>
-                <input
-                  id="send-zc1"
-                  type="text"
-                  placeholder="zc1..."
-                  value={recipientShielded}
-                  onChange={(e) => setRecipientShielded(e.target.value)}
-                  className="mt-1.5 h-10 w-full rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 font-mono text-[13px] text-[var(--fg)] placeholder:text-[var(--fg-subtle)]"
-                />
+                <div className="mt-1.5 flex items-center gap-2">
+                  <input
+                    id="send-zc1"
+                    type="text"
+                    placeholder="zc1..."
+                    value={recipientShielded}
+                    onChange={(e) => setRecipientShielded(e.target.value)}
+                    className="h-10 min-w-0 flex-1 rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 font-mono text-[13px] text-[var(--fg)] placeholder:text-[var(--fg-subtle)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setQrScannerOpen(true)}
+                    aria-label="Scan QR code"
+                    title="Scan QR code"
+                    className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--fg)] transition-colors hover:bg-[var(--bg-subtle)]"
+                  >
+                    <QrCode className="h-[18px] w-[18px]" aria-hidden="true" />
+                  </button>
+                </div>
                 {trimmedShielded && !shieldedRecipientValid ? (
                   <p className="mt-1 text-[12px] text-[var(--accent)]">
                     Enter a valid private address.
@@ -805,6 +832,12 @@ export function SendView() {
           </div>
         </div>
       )}
+
+      <QrScannerModal
+        open={qrScannerOpen}
+        onClose={() => setQrScannerOpen(false)}
+        onScan={handleQrScan}
+      />
     </AppShell>
   );
 }
