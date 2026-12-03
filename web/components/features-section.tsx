@@ -71,12 +71,6 @@ export function FeaturesSection() {
             <h2 className="text-[clamp(1.75rem,4vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.025em] text-[var(--fg)] text-balance">
               Five focused surfaces for private <span translate="no">tUSD8</span> custody.
             </h2>
-            <p className="mt-4 max-w-[44ch] text-[15px] leading-[1.6] text-[var(--fg-muted)] text-pretty sm:mt-5 sm:text-[16px]">
-              Every workflow—key derivation, Web Worker proving, 384-byte note
-              encryption, viewing-key auditing, and receipt verification—runs
-              inside static client routes against{" "}
-              <span translate="no">QDay Aevum</span>.
-            </p>
             {!walletConnected ? (
               <p className="mt-4 text-[14px] font-medium text-[var(--fg-subtle)]">
                 Connect your wallet to unlock these routes.
@@ -116,16 +110,6 @@ export function FeaturesSection() {
                   <p className="text-[15px] leading-[1.6] text-[var(--fg-muted)] text-pretty">
                     {surface.description}
                   </p>
-                  {walletConnected ? (
-                    <div className="mt-4">
-                      <Link
-                        href={surface.route}
-                        className="inline-flex h-9 items-center justify-center rounded-[8px] border border-[var(--border-strong)] px-3.5 text-[13px] font-medium text-[var(--fg)] transition-colors hover:bg-[var(--bg-subtle)]"
-                      >
-                        {surface.actionLabel}
-                      </Link>
-                    </div>
-                  ) : null}
                 </div>
               </div>
             ))}

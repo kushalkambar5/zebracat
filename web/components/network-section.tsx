@@ -124,15 +124,6 @@ export function NetworkSection() {
           <h2 className="text-[clamp(1.75rem,4vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.025em] text-[var(--fg)] text-balance">
             Built on <span translate="no">QDay Aevum</span> Testnet.
           </h2>
-          <p className="mt-4 text-[15px] leading-[1.6] text-[var(--fg-muted)] text-pretty sm:text-[16px]">
-            Verified <span translate="no">BN254</span> precompiles (
-            <span className="font-mono text-[14px]">ecAdd 0x06</span>,{" "}
-            <span className="font-mono text-[14px]">ecMul 0x07</span>, and{" "}
-            <span className="font-mono text-[14px]">ecPairing 0x08</span>)
-            support native on-chain <span translate="no">Groth16</span>{" "}
-            verification alongside official{" "}
-            <span translate="no">tUSD8</span> settlement.
-          </p>
         </div>
 
         <dl className="mt-10 divide-y divide-[var(--border)] border-y border-[var(--border)] sm:mt-12">
@@ -210,12 +201,6 @@ export function NetworkSection() {
             <h2 className="text-[clamp(1.6rem,3.5vw,2.35rem)] font-medium leading-[1.15] tracking-[-0.025em] text-[var(--fg)] text-balance">
               Private stablecoin payments, ready in your browser.
             </h2>
-            <p className="mt-3 text-[15px] leading-[1.6] text-[var(--fg-muted)] text-pretty">
-              Launch the wallet to deposit <span translate="no">tUSD8</span>,
-              share <span className="font-mono text-[14px]">zc1…</span> payment
-              links, or request testnet tokens from the official{" "}
-              <span translate="no">QDay</span> faucet.
-            </p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             {walletConnected ? (

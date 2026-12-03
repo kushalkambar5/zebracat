@@ -5,7 +5,7 @@ const ARCHITECTURE_LAYERS = [
       "Derives five HKDF-SHA256 subkeys (spendingKey, viewingKey, X25519 encKey, Ed25519 authKey, AES-256-GCM backupEncKey) from one EIP-191 signature, encodes 97-byte Extended Bech32m zc1… addresses with a Poseidon3 Identity Fingerprint, proves 2-in-2-out Join-Split circuits (26,233 R1CS constraints, 9 public signals) in a Web Worker after sender self-verification, scans eth_getLogs in 1,000-block adaptive chunks with 10-block reorg rewind, and stores notes in ownerPubKey-namespaced IndexedDB that zeroes keys on accountsChanged.",
   },
   {
-    name: "Layer 2 — Gasless Private Relayer (Optional)",
+    name: "Layer 2 — Gasless Private Relayer",
     detail:
       "Stateless /api/relay endpoint validates incoming Groth16 proofs and submits Private Transfers, Withdrawals, and Note Consolidations on-chain while paying tQDAY gas so your wallet EOA never appears as the transaction submitter. Because extDataHashSquare binds the submitter, recipient, and encrypted notes inside the ZK proof, the relayer cannot alter or censor parameters—and users can toggle Direct Wallet mode anytime.",
   },
@@ -45,17 +45,6 @@ export function ArchitectureSection() {
           <h2 className="text-[clamp(1.75rem,4vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.025em] text-[var(--fg)] text-balance">
             Three layers from browser proof to gasless settlement.
           </h2>
-          <p className="mt-4 text-[15px] leading-[1.6] text-[var(--fg-muted)] text-pretty sm:text-[16px]">
-            <span translate="no">Zebracat</span> adapts{" "}
-            <span translate="no">Privacy</span> natively onto{" "}
-            <span translate="no">QDay Aevum</span> EVM—combining direct{" "}
-            <span className="font-mono text-[14px]">eth_getLogs</span> event
-            scanning and{" "}
-            <span className="font-mono text-[14px]">IndexedDB</span> caching with
-            an optional stateless{" "}
-            <span className="font-medium text-[var(--fg)]">Private Relayer</span>{" "}
-            and on-chain <span translate="no">BN254</span> Groth16 verification.
-          </p>
         </div>
 
         <div className="mt-10 grid grid-cols-1 border-t border-l border-[var(--border)] sm:mt-14 lg:grid-cols-3">

@@ -34,15 +34,6 @@ export function FlowsSection() {
             <h2 className="text-[clamp(1.75rem,4vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.025em] text-[var(--fg)] text-balance">
               Private <span translate="no">tUSD8</span> payments with gasless EOA privacy.
             </h2>
-            <p className="mt-4 max-w-[44ch] text-[15px] leading-[1.6] text-[var(--fg-muted)] text-pretty sm:mt-5 sm:text-[16px]">
-              Transparent stablecoin transfers expose payroll, vendor invoices,
-              and treasury balances on-chain.{" "}
-              <span translate="no">Zebracat</span> proves transactions locally in
-              your browser and submits transfers and withdrawals gaslessly via a
-              stateless <span className="font-medium text-[var(--fg)]">Private Relayer</span>{" "}
-              (with permissionless Direct Wallet fallback)—zero indexers, zero
-              databases, and zero protocol fees.
-            </p>
           </div>
 
           <div className="divide-y divide-[var(--border)] border-y border-[var(--border)] lg:col-span-7">
