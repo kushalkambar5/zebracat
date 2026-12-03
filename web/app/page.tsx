@@ -6,6 +6,7 @@ import { HeroSection } from "@/components/hero-section";
 import { InteractiveWalkthrough } from "@/components/interactive-walkthrough";
 import { Navbar } from "@/components/navbar";
 import { NetworkSection } from "@/components/network-section";
+import { PrivacyComparisonSection } from "@/components/privacy-comparison-section";
 
 export default function Home() {
   return (
@@ -13,6 +14,7 @@ export default function Home() {
       <Navbar />
       <main id="main-content">
         <HeroSection />
+        <PrivacyComparisonSection />
         <FlowsSection />
         <InteractiveWalkthrough />
         <ArchitectureSection />

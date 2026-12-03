@@ -12,13 +12,13 @@ const SHIELDED_FLOWS = [
     title: "Private Transfer",
     icon: SentIcon,
     description:
-      "Pay any 97-byte Extended Bech32m zc1… address or stateless /pay link, or consolidate fragmented notes in one click. Every transfer runs a Web Worker Groth16 proof, emits uniform 384-byte X25519 + AES-256-GCM ciphertexts, and attaches optional Ed25519 Verified Sender attribution.",
+      "Pay any 97-byte Extended Bech32m zc1… address or stateless /pay link, or consolidate fragmented notes in one click. Every transfer runs a Web Worker Groth16 proof, submits gaslessly via the built-in Private Relayer to hide your EOA (with Direct Wallet fallback), emits uniform 384-byte X25519 + AES-256-GCM ciphertexts, and attaches optional Ed25519 Verified Sender attribution.",
   },
   {
     title: "Withdrawal",
     icon: ArrowDownLeft01Icon,
     description:
-      "Exit deposited tUSD8 back to any public 0x… address via SafeERC20 transfer without linking input notes or private balances on-chain. Withdrawals remain permanently open even if deposits are paused.",
+      "Exit deposited tUSD8 back to any public 0x… address via SafeERC20 transfer—submitted gaslessly through the Private Relayer or directly from your wallet—without linking input notes or private balances on-chain. Withdrawals remain permanently open even if deposits are paused.",
   },
 ];
 
@@ -32,14 +32,16 @@ export function FlowsSection() {
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-16">
           <div className="lg:col-span-5">
             <h2 className="text-[clamp(1.75rem,4vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.025em] text-[var(--fg)] text-balance">
-              Private <span translate="no">tUSD8</span> payments without backend servers.
+              Private <span translate="no">tUSD8</span> payments with gasless EOA privacy.
             </h2>
             <p className="mt-4 max-w-[44ch] text-[15px] leading-[1.6] text-[var(--fg-muted)] text-pretty sm:mt-5 sm:text-[16px]">
               Transparent stablecoin transfers expose payroll, vendor invoices,
               and treasury balances on-chain.{" "}
-              <span translate="no">Zebracat</span> runs completely between your
-              browser and <span translate="no">QDay Aevum</span> smart
-              contracts—zero relayers, zero indexers, and zero protocol fees.
+              <span translate="no">Zebracat</span> proves transactions locally in
+              your browser and submits transfers and withdrawals gaslessly via a
+              stateless <span className="font-medium text-[var(--fg)]">Private Relayer</span>{" "}
+              (with permissionless Direct Wallet fallback)—zero indexers, zero
+              databases, and zero protocol fees.
             </p>
           </div>
 

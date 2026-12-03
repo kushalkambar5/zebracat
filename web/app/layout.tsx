@@ -21,7 +21,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "Zebracat — Your private payment partner.",
   description:
-    "Zero-infrastructure private tUSD8 stablecoin payments on QDay Aevum powered by Groth16 proofs, EIP-191 deterministic recovery, and on-chain encrypted events.",
+    "Private tUSD8 stablecoin payments on QDay Aevum powered by browser Groth16 proofs, a built-in gasless Private Relayer, EIP-191 deterministic recovery, and on-chain encrypted events.",
   icons: {
     icon: "/logo.png",
     apple: "/logo.png",

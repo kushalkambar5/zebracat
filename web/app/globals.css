@@ -145,3 +145,136 @@ html.dark .theme-icon-sun {
     transition: none;
   }
 }
+
+/* Privacy comparison animation (Normal vs Zebracat) */
+@keyframes zc-dash-march {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+@keyframes zc-dot-travel {
+  0% {
+    left: 6%;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    left: calc(94% - 8px);
+    opacity: 0;
+  }
+}
+
+@keyframes zc-scramble-a {
+  0%, 100% {
+    transform: translate(0px, 0px);
+    opacity: 0.95;
+  }
+  25% {
+    transform: translate(1.4px, -1.2px);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate(-1.2px, 1.4px);
+    opacity: 0.9;
+  }
+  75% {
+    transform: translate(1px, 1px);
+    opacity: 0.45;
+  }
+}
+
+@keyframes zc-scramble-b {
+  0%, 100% {
+    transform: translate(-1px, 1px);
+    opacity: 0.55;
+  }
+  30% {
+    transform: translate(1.5px, 0.8px);
+    opacity: 0.95;
+  }
+  65% {
+    transform: translate(-1.4px, -1.3px);
+    opacity: 0.5;
+  }
+}
+
+@keyframes zc-scramble-c {
+  0%, 100% {
+    transform: translate(1.2px, -0.8px);
+    opacity: 0.85;
+  }
+  40% {
+    transform: translate(-1.5px, 1.2px);
+    opacity: 0.4;
+  }
+  75% {
+    transform: translate(0.6px, 1.5px);
+    opacity: 0.95;
+  }
+}
+
+@keyframes zc-scramble-d {
+  0%, 100% {
+    transform: translate(-0.8px, -1.4px);
+    opacity: 0.5;
+  }
+  35% {
+    transform: translate(1.2px, 1.2px);
+    opacity: 0.9;
+  }
+  70% {
+    transform: translate(-1.3px, 0.4px);
+    opacity: 0.65;
+  }
+}
+
+.zc-dash-flow {
+  animation: zc-dash-march 1.35s linear infinite;
+}
+
+.zc-travel-dot {
+  animation: zc-dot-travel 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.zc-travel-dot-delayed {
+  animation-delay: 1.2s;
+}
+
+.zc-scramble-layer-0 {
+  animation: zc-scramble-a 1.4s steps(3, end) infinite;
+}
+
+.zc-scramble-layer-1 {
+  animation: zc-scramble-b 1.7s steps(3, end) infinite;
+}
+
+.zc-scramble-layer-2 {
+  animation: zc-scramble-c 1.25s steps(3, end) infinite;
+}
+
+.zc-scramble-layer-3 {
+  animation: zc-scramble-d 1.9s steps(3, end) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zc-dash-flow,
+  .zc-travel-dot,
+  .zc-scramble-layer-0,
+  .zc-scramble-layer-1,
+  .zc-scramble-layer-2,
+  .zc-scramble-layer-3 {
+    animation: none;
+  }
+  .zc-travel-dot {
+    display: none;
+  }
+}

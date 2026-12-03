@@ -81,8 +81,12 @@ export function NetworkSection() {
         ]
       : []),
     {
+      label: "Private Relayer",
+      value: "Built-in /api/relay · gasless tQDAY submission (EOA hidden) · Direct Wallet fallback",
+    },
+    {
       label: "Protocol Fee",
-      value: "0 tUSD8 (gas paid in tQDAY)",
+      value: "0 tUSD8 (gasless via Relayer, or tQDAY via Direct Wallet)",
     },
     {
       label: "Circuit & Prover",

@@ -27,7 +27,7 @@ const WALLET_SURFACES = [
     icon: SentIcon,
     actionLabel: "Open Send Flow",
     description:
-      "Deposit public tUSD8 after allowance approval, pay any zc1… address with optional Ed25519 Verified Sender attribution, or withdraw to any 0x… address with explicit disclosure of tQDAY gas payer visibility.",
+      "Deposit public tUSD8 after allowance approval, pay any zc1… address with optional Ed25519 Verified Sender attribution, or withdraw to any 0x… address—submitted gaslessly via the built-in Private Relayer to hide your EOA, with Direct Wallet fallback.",
   },
   {
     route: "/receive",

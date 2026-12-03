@@ -64,14 +64,14 @@ const FLOW_CONFIG: Record<ShieldedFlow, FlowConfig> = {
     id: "transfer",
     label: "Private Transfer",
     summary:
-      "Send private tUSD8 to any zc1… address or stateless /pay link using a browser Groth16 proof, dual-wrapped 384-byte X25519 ciphertexts, and optional Ed25519 sender signature.",
+      "Send private tUSD8 to any zc1… address or stateless /pay link using a browser Groth16 proof, gasless Private Relayer submission (hiding your EOA on-chain, with Direct Wallet fallback), dual-wrapped 384-byte X25519 ciphertexts, and optional Ed25519 sender signature.",
     flowLabel: "zc1…alice -> zc1…bob",
     amountLabel: "50.00 tUSD8",
     publicRows: [
-      { key: "Gas Payer", value: "Connected Wallet EOA (tQDAY Gas)" },
+      { key: "Gas Payer", value: "Private Relayer (Your EOA Hidden)", shielded: true },
       { key: "Private Recipient", value: "Hidden (X25519 Encrypted)", shielded: true },
       { key: "Private Amount", value: "Hidden inside Poseidon4 C", shielded: true },
-      { key: "Protocol Fee", value: "0.00 tUSD8", mono: true },
+      { key: "Protocol Fee", value: "0.00 tUSD8 (Gasless)", mono: true },
       { key: "Proof", value: "Groth16 BN254 (26,233 Constraints)" },
       { key: "Event Payload", value: "2 x 384-byte uniform ciphertexts" },
     ],
@@ -86,24 +86,24 @@ const FLOW_CONFIG: Record<ShieldedFlow, FlowConfig> = {
     stageLabels: [
       "1. Encrypt 384B & Pre-Check",
       "2. Groth16 Proof (Web Worker)",
-      "3. Direct Wallet Tx & Sync",
+      "3. Gasless Relayer Tx & Sync",
     ],
     completeMessage:
-      "Private transfer settled on QDay Aevum with zero backend servers and cryptographic sender verification.",
+      "Private transfer settled gaslessly on QDay Aevum via Private Relayer with your EOA hidden and cryptographic sender verification.",
   },
   unshield: {
     id: "unshield",
     label: "Withdrawal",
     summary:
-      "Withdraw deposited tUSD8 to any 0x… address via SafeERC20 without linking the withdrawal to prior deposit inputs. Withdrawals remain permanently open even when deposits are paused.",
+      "Withdraw deposited tUSD8 to any 0x… address via SafeERC20—submitted gaslessly by the Private Relayer (or directly from your wallet) without linking prior deposit inputs. Withdrawals remain permanently open even when deposits are paused.",
     flowLabel: "ShieldedPool -> 0x…fresh",
     amountLabel: "50.00 tUSD8",
     publicRows: [
       { key: "Public Outflow", value: "50.00 tUSD8 to 0x…fresh", mono: true },
-      { key: "Protocol Fee", value: "0.00 tUSD8", mono: true },
+      { key: "Gas Payer", value: "Private Relayer (Your EOA Hidden)", shielded: true },
+      { key: "Protocol Fee", value: "0.00 tUSD8 (Gasless)", mono: true },
       { key: "Source Input Note", value: "Unlinkable (Zero-Knowledge)", shielded: true },
       { key: "Nullifier", value: "Poseidon3(C, leafIndex, spendingKey)", mono: true },
-      { key: "Dummy Outputs", value: "2 x 384-byte indistinguishable blobs" },
       { key: "Pause Safety", value: "Exempt from Pausable() Block" },
     ],
     recipientRows: [
@@ -117,10 +117,10 @@ const FLOW_CONFIG: Record<ShieldedFlow, FlowConfig> = {
     stageLabels: [
       "1. Select Notes & Pre-Check",
       "2. Groth16 Proof (Web Worker)",
-      "3. SafeERC20 Settlement & Sync",
+      "3. Gasless Settlement & Sync",
     ],
     completeMessage:
-      "50.00 tUSD8 withdrawn to public wallet with zero fee deduction and full UTXO unlinkability.",
+      "50.00 tUSD8 withdrawn gaslessly to public wallet with zero fee deduction and full UTXO unlinkability.",
   },
 };
 

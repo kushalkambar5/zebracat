@@ -45,13 +45,15 @@ export function HeroSection() {
             payment partner.
           </h1>
           <p className="mt-4 max-w-[540px] text-[16px] leading-[1.55] text-[var(--fg-muted)] text-pretty sm:mt-5 sm:text-[18px]">
-            Zero-infrastructure private{" "}
+            Private{" "}
             <span translate="no" className="font-medium text-[var(--fg)]">
               tUSD8
             </span>{" "}
             payments on <span translate="no">QDay Aevum</span> with client-side{" "}
-            <span translate="no">Groth16</span> proofs, deterministic{" "}
-            <span translate="no">EIP-191</span> identity recovery, and{" "}
+            <span translate="no">Groth16</span> proofs, a built-in gasless{" "}
+            <span className="font-medium text-[var(--fg)]">Private Relayer</span>{" "}
+            that hides your wallet address, deterministic{" "}
+            <span translate="no">EIP-191</span> recovery, and{" "}
             <span className="font-mono text-[15px] text-[var(--fg)] sm:text-[16px]">0</span>{" "}
             protocol fees.
           </p>
