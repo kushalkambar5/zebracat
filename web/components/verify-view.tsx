@@ -75,11 +75,9 @@ export function VerifyView() {
   const {
     keys,
     notes,
-    tree,
     spentNullifiers,
     shieldedBalance,
     lastSyncedBlock,
-    rootParityOk,
     isUnlocking,
     isSyncing,
     poolConfigured,
@@ -126,7 +124,7 @@ export function VerifyView() {
     await wipeLocalCache();
     lockIdentity();
     setRecoveryNotice(
-      "Local IndexedDB vault and in-memory keys wiped. Click Recover with MetaMask to regenerate your identical zc1… identity and rescan from on-chain logs."
+      "Local data cleared. Click Restore Wallet to sign in again and reload your balance."
     );
   }
 
@@ -135,7 +133,7 @@ export function VerifyView() {
     const derived = await unlockWithWallet();
     if (derived) {
       setRecoveryNotice(
-        `Recovered shielded identity ${shortenShieldedAddress(derived.shieldedAddress, 14, 10)} (${derived.identityFingerprint}).`
+        `Wallet restored (${shortenShieldedAddress(derived.shieldedAddress, 14, 10)}).`
       );
     }
   }
@@ -148,7 +146,7 @@ export function VerifyView() {
       payload: { notes, spentNullifiers },
     });
     triggerJsonDownload(`zebracat-backup-${keys.identityFingerprint}.json`, json);
-    setBackupMessage("Downloaded AES-256-GCM encrypted backup JSON.");
+    setBackupMessage("Backup file downloaded.");
   }
 
   async function handleCopyEncryptedBackup() {
@@ -159,12 +157,12 @@ export function VerifyView() {
       payload: { notes, spentNullifiers },
     });
     await copyText("backup", json);
-    setBackupMessage("Copied AES-256-GCM encrypted backup JSON to clipboard.");
+    setBackupMessage("Backup copied to clipboard.");
   }
 
   async function handleImportEncryptedBackup() {
     if (!keys) {
-      setBackupError("Unlock your wallet first so your backupEncKey can decrypt this backup.");
+      setBackupError("Unlock your wallet first to restore a backup.");
       return;
     }
     setBackupError(null);
@@ -172,18 +170,16 @@ export function VerifyView() {
     try {
       const restored = await importEncryptedBackup(keys.backupEncKey, backupImportJson);
       if (restored.ownerPubKey !== keys.ownerPubKey) {
-        throw new Error("This backup belongs to a different ownerPubKey than the active wallet.");
+        throw new Error("This backup belongs to a different wallet.");
       }
       await restoreFromBackupSession(
         keys,
         restored.payload.notes,
         restored.payload.spentNullifiers
       );
-      setBackupMessage(
-        `Restored ${restored.payload.notes.length} notes from encrypted backup.`
-      );
+      setBackupMessage("Wallet restored from backup.");
     } catch (err) {
-      setBackupError(err instanceof Error ? err.message : "Failed to decrypt backup JSON.");
+      setBackupError(err instanceof Error ? err.message : "Could not restore backup.");
     }
   }
 
@@ -196,7 +192,7 @@ export function VerifyView() {
     setAuditorStatus(null);
     setAuditorRows(null);
     if (!poolConfigured) {
-      setAuditorError("ShieldedPool contract address is not configured yet.");
+      setAuditorError("Private wallet service is not configured yet.");
       return;
     }
 
@@ -206,9 +202,7 @@ export function VerifyView() {
       const publicClient = createAevumPublicClient();
       const adapter = createViemSyncAdapter(publicClient, SHIELDED_POOL_ADDRESS);
       const head = await adapter.getBlockNumber();
-      setAuditorStatus(
-        `Scanning NewCommitment logs (${SHIELDED_POOL_DEPLOY_BLOCK.toString()}..${head.toString()})…`
-      );
+      setAuditorStatus("Loading transaction history…");
       const logs = await fetchLogsChunked(
         SHIELDED_POOL_DEPLOY_BLOCK,
         head,
@@ -242,10 +236,10 @@ export function VerifyView() {
       matches.sort((a, b) => b.leafIndex - a.leafIndex);
       setAuditorRows(matches);
       setAuditorStatus(
-        `Scanned ${logs.length} commitments for ${shortenShieldedAddress(bundle.shieldedAddress, 14, 10)}. Found ${matches.length} matching notes (read-only, zero spend power).`
+        `Found ${matches.length} transaction${matches.length === 1 ? "" : "s"} for ${shortenShieldedAddress(bundle.shieldedAddress, 14, 10)}.`
       );
     } catch (err) {
-      setAuditorError(err instanceof Error ? err.message : "Failed to audit Viewing Bundle.");
+      setAuditorError(err instanceof Error ? err.message : "Could not load view-only history.");
       setAuditorStatus(null);
     } finally {
       setIsAuditing(false);
@@ -317,21 +311,18 @@ export function VerifyView() {
   }
 
   return (
-    <AppShell
-      title="Recovery, Viewing Bundle & Receipts"
-      description="Test zero-server EIP-191 wallet recovery, manage AES-256-GCM backups, export or audit read-only Viewing Bundles, and verify Payment Receipts on QDay Aevum."
-    >
+    <AppShell title="Verify & Backup">
       <div
         role="tablist"
-        aria-label="Verification tools"
-        className="inline-flex w-full flex-wrap gap-1 rounded-[10px] border border-[var(--border)] bg-[var(--bg-subtle)] p-1 sm:w-auto"
+        aria-label="Tools"
+        className="grid w-full grid-cols-2 gap-1 rounded-[10px] border border-[var(--border)] bg-[var(--bg-subtle)] p-1 sm:inline-flex sm:w-auto"
       >
         {(
           [
-            { id: "recovery", label: "MetaMask Recovery" },
-            { id: "backup", label: "Encrypted Backup" },
-            { id: "viewing", label: "Viewing Bundle" },
-            { id: "receipt", label: "Receipt Verifier" },
+            { id: "recovery", label: "Recovery" },
+            { id: "backup", label: "Backup" },
+            { id: "viewing", label: "View-Only Access" },
+            { id: "receipt", label: "Verify Receipt" },
           ] as const
         ).map((item) => (
           <button
@@ -340,7 +331,7 @@ export function VerifyView() {
             role="tab"
             aria-selected={tab === item.id}
             onClick={() => setTab(item.id)}
-            className={`h-9 flex-1 cursor-pointer rounded-[6px] px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors sm:flex-initial ${
+            className={`h-9 cursor-pointer rounded-[6px] px-3 text-[13px] font-medium whitespace-nowrap transition-colors sm:px-3.5 ${
               tab === item.id
                 ? "bg-[var(--bg-elevated)] text-[var(--fg)] shadow-[0_1px_2px_rgba(0,0,0,0.08)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.12)]"
                 : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
@@ -351,38 +342,36 @@ export function VerifyView() {
         ))}
       </div>
 
-      {/* Tab 1: MetaMask EIP-191 Recovery */}
+      {/* Tab 1: Recovery */}
       {tab === "recovery" ? (
         <section className="mt-8 max-w-[720px] space-y-6">
           <p className="text-[15px] leading-[1.6] text-[var(--fg-muted)]">
-            Zebracat derives your spending, viewing, X25519 encryption, and Ed25519 keys deterministically from one MetaMask EIP-191 signature. Wipe your local IndexedDB store below, then sign again to restore the exact <span className="font-mono">zc1…</span> identity and shielded balance purely from on-chain logs.
+            Restore your private wallet and balance on any device with your connected wallet.
           </p>
 
           <dl className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
             <div className="grid grid-cols-1 gap-2 py-3.5 sm:grid-cols-12">
               <dt className="text-[13px] text-[var(--fg-muted)] sm:col-span-4">
-                Active Shielded Identity
+                Private Address
               </dt>
               <dd className="font-mono text-[13px] text-[var(--fg)] sm:col-span-8">
-                {keys ? `${shortenShieldedAddress(keys.shieldedAddress, 18, 12)} (${keys.identityFingerprint})` : "Locked / Wiped"}
+                {keys ? shortenShieldedAddress(keys.shieldedAddress, 18, 12) : "Locked"}
               </dd>
             </div>
             <div className="grid grid-cols-1 gap-2 py-3.5 sm:grid-cols-12">
               <dt className="text-[13px] text-[var(--fg-muted)] sm:col-span-4">
-                Shielded Balance
+                Private Balance
               </dt>
               <dd className="font-mono text-[13px] tabular-nums text-[var(--fg)] sm:col-span-8">
-                {keys ? `${formatTusd8(shieldedBalance)} tUSD8 (${notes.length} decrypted notes)` : "—"}
+                {keys ? `${formatTusd8(shieldedBalance)} tUSD8` : "—"}
               </dd>
             </div>
             <div className="grid grid-cols-1 gap-2 py-3.5 sm:grid-cols-12">
               <dt className="text-[13px] text-[var(--fg-muted)] sm:col-span-4">
-                IndexedDB Sync Cache
+                Status
               </dt>
-              <dd className="font-mono text-[13px] tabular-nums text-[var(--fg)] sm:col-span-8">
-                {lastSyncedBlock !== null
-                  ? `Block ${lastSyncedBlock.toString()} · ${tree.nextIndex} leaves · Root parity ${rootParityOk ? "OK" : "Mismatch"}`
-                  : "Empty"}
+              <dd className="text-[13px] text-[var(--fg)] sm:col-span-8">
+                {lastSyncedBlock !== null ? "Synced" : "Not synced"}
               </dd>
             </div>
           </dl>
@@ -402,7 +391,7 @@ export function VerifyView() {
                 onClick={() => void handleWipeCache()}
                 className="inline-flex h-10 cursor-pointer items-center rounded-[8px] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 text-[13px] font-medium text-[var(--accent)] hover:opacity-90"
               >
-                Wipe Local IndexedDB Cache
+                Clear Local Data
               </button>
               <button
                 type="button"
@@ -410,20 +399,18 @@ export function VerifyView() {
                 disabled={isUnlocking || isSyncing}
                 className="inline-flex h-10 cursor-pointer items-center rounded-[8px] bg-[var(--cta-bg)] px-5 text-[14px] font-medium text-[var(--cta-fg)] hover:opacity-90 disabled:opacity-60"
               >
-                {isUnlocking || isSyncing
-                  ? "Recovering & Scanning Logs…"
-                  : "Recover with MetaMask (EIP-191 + Rescan)"}
+                {isUnlocking || isSyncing ? "Restoring…" : "Restore Wallet"}
               </button>
             </div>
           )}
         </section>
       ) : null}
 
-      {/* Tab 2: Encrypted JSON Backup */}
+      {/* Tab 2: Backup */}
       {tab === "backup" ? (
         <section className="mt-8 max-w-[720px] space-y-6">
           <p className="text-[15px] leading-[1.6] text-[var(--fg-muted)]">
-            Optional AES-256-GCM encrypted backup fallback for non-deterministic hardware or smart-contract wallets. Encrypted locally using <span className="font-mono">backupEncKey</span>.
+            Save a backup of your private wallet or restore from an existing backup file.
           </p>
 
           {!mounted || !isConnected ? (
@@ -435,7 +422,7 @@ export function VerifyView() {
               disabled={isUnlocking}
               className="inline-flex h-10 cursor-pointer items-center rounded-[8px] bg-[var(--cta-bg)] px-5 text-[14px] font-medium text-[var(--cta-fg)] hover:opacity-90 disabled:opacity-60"
             >
-              {isUnlocking ? "Waiting for MetaMask…" : "Unlock Wallet to Export / Import Backup"}
+              {isUnlocking ? "Confirm in wallet…" : "Unlock Wallet"}
             </button>
           ) : (
             <div className="space-y-6">
@@ -446,7 +433,7 @@ export function VerifyView() {
                   className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[8px] bg-[var(--cta-bg)] px-4 text-[14px] font-medium text-[var(--cta-fg)] hover:opacity-90"
                 >
                   <HugeiconsIcon icon={Download01Icon} size={14} strokeWidth={1.75} color="currentColor" aria-hidden="true" />
-                  <span>Download Encrypted Backup</span>
+                  <span>Download Backup</span>
                 </button>
                 <button
                   type="button"
@@ -460,7 +447,7 @@ export function VerifyView() {
                     color="currentColor"
                     aria-hidden="true"
                   />
-                  <span>{copiedKey === "backup" ? "Copied" : "Copy Backup JSON"}</span>
+                  <span>{copiedKey === "backup" ? "Copied" : "Copy Backup"}</span>
                 </button>
               </div>
 
@@ -469,12 +456,12 @@ export function VerifyView() {
                   htmlFor="import-backup-json"
                   className="block text-[13px] font-medium text-[var(--fg)]"
                 >
-                  Restore from Encrypted Backup JSON
+                  Restore from Backup
                 </label>
                 <textarea
                   id="import-backup-json"
                   rows={5}
-                  placeholder='{"version":1,"ownerPubKey":"...","iv":"0x...","ciphertext":"0x..."}'
+                  placeholder="Paste your backup here…"
                   value={backupImportJson}
                   onChange={(e) => setBackupImportJson(e.target.value)}
                   className="mt-2 w-full rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-3 font-mono text-[12px] text-[var(--fg)] placeholder:text-[var(--fg-subtle)]"
@@ -491,7 +478,7 @@ export function VerifyView() {
                   disabled={!backupImportJson.trim()}
                   className="mt-3 inline-flex h-9 cursor-pointer items-center rounded-[8px] border border-[var(--border-strong)] px-4 text-[13px] font-medium text-[var(--fg)] hover:bg-[var(--bg-subtle)] disabled:opacity-50"
                 >
-                  Decrypt &amp; Restore Backup
+                  Restore Backup
                 </button>
               </div>
             </div>
@@ -499,20 +486,20 @@ export function VerifyView() {
         </section>
       ) : null}
 
-      {/* Tab 3: Read-Only Viewing Bundle */}
+      {/* Tab 3: View-Only Access */}
       {tab === "viewing" ? (
         <section className="mt-8 max-w-[760px] space-y-8">
           <div>
             <h2 className="text-[16px] font-medium text-[var(--fg)]">
-              Export Read-Only Viewing Bundle
+              Share View-Only Access
             </h2>
             <p className="mt-1 text-[14px] text-[var(--fg-muted)]">
-              Contains <span className="font-mono">{"{ ownerPubKey, encPrivKey, viewingKey }"}</span> to decrypt incoming and outgoing notes with zero spend power (<span className="font-mono">spendingKey</span> is never included).
+              Allow someone to view your transaction history without being able to spend your funds.
             </p>
 
             {keys ? (
-              <div className="mt-4">
-                <pre className="overflow-x-auto rounded-[8px] border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5 font-mono text-[12px] text-[var(--fg)]">
+              <div className="mt-4 min-w-0">
+                <pre className="max-w-full overflow-x-auto rounded-[8px] border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5 font-mono text-[12px] text-[var(--fg)]">
                   {viewingBundleJson}
                 </pre>
                 <div className="mt-3 flex flex-wrap gap-2.5">
@@ -528,40 +515,40 @@ export function VerifyView() {
                       color="currentColor"
                       aria-hidden="true"
                     />
-                    <span>{copiedKey === "viewing" ? "Copied" : "Copy Viewing Bundle"}</span>
+                    <span>{copiedKey === "viewing" ? "Copied" : "Copy View-Only Key"}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() =>
                       triggerJsonDownload(
-                        `zebracat-viewing-bundle-${keys.identityFingerprint}.json`,
+                        `zebracat-view-only-${keys.identityFingerprint}.json`,
                         viewingBundleJson
                       )
                     }
                     className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--border-strong)] px-4 text-[13px] font-medium text-[var(--fg)] hover:bg-[var(--bg-subtle)]"
                   >
                     <HugeiconsIcon icon={Download01Icon} size={13} strokeWidth={1.75} color="currentColor" aria-hidden="true" />
-                    <span>Download JSON</span>
+                    <span>Download</span>
                   </button>
                 </div>
               </div>
             ) : (
               <p className="mt-3 text-[13px] text-[var(--fg-muted)]">
-                Connect and unlock your wallet on MetaMask Recovery or Dashboard to export your own Viewing Bundle.
+                Unlock your wallet to export a view-only key.
               </p>
             )}
           </div>
 
           <div className="border-t border-[var(--border)] pt-8">
             <h2 className="text-[16px] font-medium text-[var(--fg)]">
-              Read-Only Auditor Scanner
+              Inspect View-Only History
             </h2>
             <p className="mt-1 text-[13px] text-[var(--fg-muted)]">
-              Paste any exported Viewing Bundle below to decrypt its incoming and outgoing ShieldedPool notes directly from QDay Aevum logs without any wallet connection.
+              Paste a view-only key below to inspect its transaction history.
             </p>
             <textarea
               rows={5}
-              placeholder='{"version":1,"shieldedAddress":"zc1...","ownerPubKey":"...","encPrivKey":"0x...","viewingKey":"0x..."}'
+              placeholder="Paste view-only key here…"
               value={bundleInputJson}
               onChange={(e) => setBundleInputJson(e.target.value)}
               className="mt-3 w-full rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-3 font-mono text-[12px] text-[var(--fg)] placeholder:text-[var(--fg-subtle)]"
@@ -572,7 +559,7 @@ export function VerifyView() {
               disabled={isAuditing || !bundleInputJson.trim()}
               className="mt-3 inline-flex h-10 cursor-pointer items-center rounded-[8px] bg-[var(--cta-bg)] px-5 text-[14px] font-medium text-[var(--cta-fg)] hover:opacity-90 disabled:opacity-50"
             >
-              {isAuditing ? "Scanning Logs…" : "Scan Read-Only History"}
+              {isAuditing ? "Loading…" : "View History"}
             </button>
 
             {auditorError ? (
@@ -591,20 +578,22 @@ export function VerifyView() {
                   >
                     <div>
                       <p className="text-[14px] font-medium text-[var(--fg)]">
-                        {row.direction === "incoming" ? "Incoming" : "Outgoing"} ·{" "}
+                        {row.direction === "incoming" ? "Received" : "Sent"} ·{" "}
                         <span className="font-mono tabular-nums">
                           {formatTusd8(row.note.amount)} tUSD8
                         </span>{" "}
                         ·{" "}
                         <span className="text-[12px] text-[var(--fg-muted)]">
                           {row.note.senderStatus === "verified" && row.note.senderAddress
-                            ? `Verified Sender (${shortenShieldedAddress(row.note.senderAddress, 10, 6)})`
-                            : row.note.senderStatus}
+                            ? `Verified (${shortenShieldedAddress(row.note.senderAddress, 10, 6)})`
+                            : row.note.senderStatus === "tampered"
+                              ? "Unverified"
+                              : "Private"}
                         </span>
                       </p>
                       {row.note.memo ? (
                         <p className="mt-0.5 text-[12px] text-[var(--fg-muted)]">
-                          Memo: {row.note.memo}
+                          Note: {row.note.memo}
                         </p>
                       ) : null}
                     </div>
@@ -614,7 +603,7 @@ export function VerifyView() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 font-mono text-[12px] text-[var(--fg-muted)] underline underline-offset-4 hover:text-[var(--fg)]"
                     >
-                      <span>Leaf #{row.leafIndex}</span>
+                      <span>{shortenHex(row.txHash)}</span>
                       <HugeiconsIcon icon={Link01Icon} size={11} strokeWidth={1.7} color="currentColor" aria-hidden="true" />
                     </a>
                   </div>
@@ -625,20 +614,16 @@ export function VerifyView() {
         </section>
       ) : null}
 
-      {/* Tab 4: Payment Receipt Verifier */}
+      {/* Tab 4: Verify Receipt */}
       {tab === "receipt" ? (
         <section className="mt-8 max-w-[760px] space-y-5">
           <p className="text-[15px] leading-[1.6] text-[var(--fg-muted)]">
-            Verify any exported Payment Receipt JSON independently: recomputes{" "}
-            <span className="font-mono">Poseidon4(noteFields) == commitment</span>, validates the{" "}
-            <span className="font-mono">Ed25519</span> sender signature, and checks{" "}
-            <span className="font-mono">NewCommitment</span> existence via{" "}
-            <span className="font-mono">eth_getLogs</span>.
+            Upload or paste a payment receipt to confirm it is valid.
           </p>
 
           <div className="flex flex-wrap items-center gap-3">
             <label className="inline-flex h-9 cursor-pointer items-center rounded-[8px] border border-[var(--border-strong)] px-3.5 text-[13px] font-medium text-[var(--fg)] hover:bg-[var(--bg-subtle)]">
-              <span>Upload Receipt .json</span>
+              <span>Upload Receipt</span>
               <input
                 type="file"
                 accept="application/json,.json"
@@ -650,7 +635,7 @@ export function VerifyView() {
 
           <textarea
             rows={7}
-            placeholder='{"version":1,"chainId":"44005","poolAddress":"0x...","txHash":"0x...","leafIndex":0,"commitment":"0x...","noteFields":{...}}'
+            placeholder="Paste payment receipt here…"
             value={receiptInputJson}
             onChange={(e) => setReceiptInputJson(e.target.value)}
             className="w-full rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-3 font-mono text-[12px] text-[var(--fg)] placeholder:text-[var(--fg-subtle)]"
@@ -662,7 +647,7 @@ export function VerifyView() {
             disabled={isVerifyingReceipt || !receiptInputJson.trim()}
             className="inline-flex h-10 cursor-pointer items-center rounded-[8px] bg-[var(--cta-bg)] px-5 text-[14px] font-medium text-[var(--cta-fg)] hover:opacity-90 disabled:opacity-50"
           >
-            {isVerifyingReceipt ? "Checking On-Chain Logs…" : "Verify Payment Receipt"}
+            {isVerifyingReceipt ? "Verifying…" : "Verify Receipt"}
           </button>
 
           {receiptError ? (
@@ -675,39 +660,39 @@ export function VerifyView() {
             <dl className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
               <div className="grid grid-cols-1 gap-2 py-3 sm:grid-cols-12">
                 <dt className="text-[13px] text-[var(--fg-muted)] sm:col-span-4">
-                  Poseidon4 Commitment
+                  Receipt Authenticity
                 </dt>
                 <dd className="text-[13px] font-medium text-[var(--fg)] sm:col-span-8">
-                  {receiptResult.commitmentValid ? "Valid Match" : "Mismatch (Invalid Receipt)"}
+                  {receiptResult.commitmentValid ? "Valid" : "Invalid"}
                 </dd>
               </div>
               <div className="grid grid-cols-1 gap-2 py-3 sm:grid-cols-12">
                 <dt className="text-[13px] text-[var(--fg-muted)] sm:col-span-4">
-                  On-Chain NewCommitment
+                  Network Confirmation
                 </dt>
                 <dd className="text-[13px] font-medium text-[var(--fg)] sm:col-span-8">
                   {receiptResult.onChainMatch === true
-                    ? `Confirmed at Leaf #${parsedReceipt.leafIndex}`
+                    ? "Confirmed"
                     : receiptResult.onChainMatch === false
-                      ? "Not found in scanned ShieldedPool logs"
-                      : "Skipped (Poseidon4 check failed)"}
+                      ? "Not found"
+                      : "Not checked"}
                 </dd>
               </div>
               <div className="grid grid-cols-1 gap-2 py-3 sm:grid-cols-12">
                 <dt className="text-[13px] text-[var(--fg-muted)] sm:col-span-4">
-                  Sender Attribution
+                  Sender
                 </dt>
                 <dd className="text-[13px] font-medium text-[var(--fg)] sm:col-span-8">
                   {receiptResult.senderStatus === "verified" && parsedReceipt.senderAddress
-                    ? `Verified Sender (${shortenShieldedAddress(parsedReceipt.senderAddress, 14, 10)})`
+                    ? `Verified (${shortenShieldedAddress(parsedReceipt.senderAddress, 14, 10)})`
                     : receiptResult.senderStatus === "tampered"
-                      ? "Tampered Attribution"
-                      : "Anonymous"}
+                      ? "Unverified"
+                      : "Private"}
                 </dd>
               </div>
               <div className="grid grid-cols-1 gap-2 py-3 sm:grid-cols-12">
                 <dt className="text-[13px] text-[var(--fg-muted)] sm:col-span-4">
-                  Amount &amp; Memo
+                  Amount &amp; Note
                 </dt>
                 <dd className="font-mono text-[13px] tabular-nums text-[var(--fg)] sm:col-span-8">
                   {formatTusd8(parsedReceipt.noteFields.amount)} tUSD8

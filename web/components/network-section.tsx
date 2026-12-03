@@ -113,14 +113,14 @@ export function NetworkSection() {
   return (
     <section
       id="network"
-      className="border-t border-[var(--border)] py-24 sm:py-32"
+      className="border-t border-[var(--border)] py-16 sm:py-24 lg:py-32"
     >
-      <div className="mx-auto max-w-[1280px] px-6 sm:px-10">
+      <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-10">
         <div className="max-w-[640px]">
-          <h2 className="text-[clamp(2rem,3.5vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.025em] text-[var(--fg)] text-balance">
+          <h2 className="text-[clamp(1.75rem,4vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.025em] text-[var(--fg)] text-balance">
             Built on <span translate="no">QDay Aevum</span> Testnet.
           </h2>
-          <p className="mt-4 text-[16px] leading-[1.6] text-[var(--fg-muted)] text-pretty">
+          <p className="mt-4 text-[15px] leading-[1.6] text-[var(--fg-muted)] text-pretty sm:text-[16px]">
             Verified <span translate="no">BN254</span> precompiles (
             <span className="font-mono text-[14px]">ecAdd 0x06</span>,{" "}
             <span className="font-mono text-[14px]">ecMul 0x07</span>, and{" "}
@@ -131,18 +131,18 @@ export function NetworkSection() {
           </p>
         </div>
 
-        <dl className="mt-12 divide-y divide-[var(--border)] border-y border-[var(--border)]">
+        <dl className="mt-10 divide-y divide-[var(--border)] border-y border-[var(--border)] sm:mt-12">
           {networkRows.map((row) => {
             const isCopied = copiedKey === row.label;
             return (
               <div
                 key={row.label}
-                className="grid grid-cols-1 gap-3 py-4 sm:grid-cols-12 sm:items-center sm:gap-6"
+                className="grid grid-cols-1 gap-2 py-4 sm:grid-cols-12 sm:items-center sm:gap-6"
               >
-                <dt className="text-[14px] font-medium text-[var(--fg-muted)] sm:col-span-4">
+                <dt className="text-[13px] font-medium text-[var(--fg-muted)] sm:col-span-4 sm:text-[14px]">
                   {row.label}
                 </dt>
-                <dd className="flex items-center justify-between gap-4 sm:col-span-8">
+                <dd className="flex min-w-0 flex-col items-start gap-2 sm:col-span-8 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                   {row.href ? (
                     <a
                       href={row.href}
@@ -201,34 +201,36 @@ export function NetworkSection() {
           {copiedKey ? `${copiedKey} copied to clipboard.` : ""}
         </div>
 
-        <div className="mt-20 flex flex-col justify-between gap-8 border-t border-[var(--border)] pt-16 sm:flex-row sm:items-end">
+        <div className="mt-14 flex flex-col justify-between gap-6 border-t border-[var(--border)] pt-12 sm:mt-20 sm:flex-row sm:items-end sm:gap-8 sm:pt-16">
           <div className="max-w-[540px]">
-            <h2 className="text-[clamp(1.75rem,3vw,2.35rem)] font-medium leading-[1.15] tracking-[-0.025em] text-[var(--fg)] text-balance">
+            <h2 className="text-[clamp(1.6rem,3.5vw,2.35rem)] font-medium leading-[1.15] tracking-[-0.025em] text-[var(--fg)] text-balance">
               Private stablecoin payments, ready in your browser.
             </h2>
             <p className="mt-3 text-[15px] leading-[1.6] text-[var(--fg-muted)] text-pretty">
-              Launch the wallet to shield <span translate="no">tUSD8</span>,
+              Launch the wallet to deposit <span translate="no">tUSD8</span>,
               share <span className="font-mono text-[14px]">zc1…</span> payment
               links, or request testnet tokens from the official{" "}
               <span translate="no">QDay</span> faucet.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             {walletConnected ? (
               <Link
                 href="/app"
-                className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[var(--cta-bg)] px-6 text-[15px] font-medium text-[var(--cta-fg)] transition-[transform,opacity] duration-150 ease-out hover:opacity-90 active:scale-[0.96]"
+                className="inline-flex h-11 w-full items-center justify-center rounded-[10px] bg-[var(--cta-bg)] px-6 text-[15px] font-medium text-[var(--cta-fg)] transition-[transform,opacity] duration-150 ease-out hover:opacity-90 active:scale-[0.96] sm:w-auto"
               >
                 Launch App
               </Link>
             ) : (
-              <ConnectWalletButton size="lg" align="left" menuPlacement="top" />
+              <div className="w-full sm:w-auto">
+                <ConnectWalletButton size="lg" align="left" menuPlacement="top" />
+              </div>
             )}
             <a
               href="https://faucet.qday.info/en"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-11 items-center justify-center rounded-[10px] border border-[var(--border-strong)] bg-transparent px-6 text-[15px] font-medium text-[var(--fg)] transition-[transform,background-color,border-color] duration-150 ease-out hover:bg-[var(--bg-subtle)] active:scale-[0.96]"
+              className="inline-flex h-11 w-full items-center justify-center rounded-[10px] border border-[var(--border-strong)] bg-transparent px-6 text-[15px] font-medium text-[var(--fg)] transition-[transform,background-color,border-color] duration-150 ease-out hover:bg-[var(--bg-subtle)] active:scale-[0.96] sm:w-auto"
             >
               Get Testnet <span translate="no" className="ml-1">tUSD8</span>
             </a>

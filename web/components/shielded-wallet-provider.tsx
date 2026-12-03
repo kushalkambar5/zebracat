@@ -116,7 +116,7 @@ export function ShieldedWalletProvider({ children }: { children: ReactNode }) {
       const activeKeys = overrideKeys ?? sessionRef.current.getKeys();
       if (!activeKeys) return;
       if (!poolConfigured) {
-        setError("ShieldedPool contract address is not configured yet in environment variables.");
+        setError("Private wallet service is not configured yet.");
         return;
       }
 
@@ -177,7 +177,7 @@ export function ShieldedWalletProvider({ children }: { children: ReactNode }) {
           },
         });
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "Failed to sync ShieldedPool logs.";
+        const msg = err instanceof Error ? err.message : "Could not refresh your balance.";
         setError(msg);
       } finally {
         setIsSyncing(false);
@@ -189,7 +189,7 @@ export function ShieldedWalletProvider({ children }: { children: ReactNode }) {
 
   const unlockWithWallet = useCallback(async (): Promise<ZebracatKeySet | null> => {
     if (!isConnected || !address) {
-      setError("Connect your EVM wallet first.");
+      setError("Connect your wallet first.");
       return null;
     }
     setIsUnlocking(true);
@@ -227,7 +227,7 @@ export function ShieldedWalletProvider({ children }: { children: ReactNode }) {
           ? "Signature request cancelled in wallet."
           : err instanceof Error
             ? err.message
-            : "Could not derive shielded identity.";
+            : "Could not unlock private wallet.";
       setError(message);
       return null;
     } finally {

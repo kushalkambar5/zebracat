@@ -20,20 +20,16 @@ import {
   shortenHex,
   shortenShieldedAddress,
 } from "@/lib/format";
-import { ERC20_ABI, qdayAevum, SHIELDED_POOL_ADDRESS, TUSD8_ADDRESS } from "@/lib/wagmi";
+import { ERC20_ABI, qdayAevum, TUSD8_ADDRESS } from "@/lib/wagmi";
 
 export function DashboardView() {
   const mounted = useMounted();
   const { address, isConnected } = useConnection();
   const {
     keys,
-    notes,
     transactions,
-    tree,
     shieldedBalance,
-    lastSyncedBlock,
     rootParityOk,
-    rejectedMalformed,
     isUnlocking,
     isSyncing,
     syncProgress,
@@ -74,54 +70,43 @@ export function DashboardView() {
 
   const recentTransactions = transactions.slice(0, 5);
 
-  const syncStageText = syncProgress
-    ? syncProgress.phase === "scanning"
-      ? `Scanning logs (${syncProgress.scannedBlock.toString()} / ${syncProgress.targetBlock.toString()})…`
-      : syncProgress.phase === "decrypting"
-        ? "Decrypting and checking Poseidon4 commitments…"
-        : "Verifying local Merkle root against ShieldedPool…"
-    : null;
+  const syncStageText = syncProgress ? "Updating balance…" : null;
 
   return (
-    <AppShell
-      title="Shielded Wallet"
-      description="Unlock your deterministic zc1... identity locally via one EIP-191 signature, sync ShieldedPool events directly from QDay Aevum RPC, and manage private tUSD8."
-    >
+    <AppShell title="Private Wallet">
       {/* Open balance strip with hairline dividers */}
       <section aria-label="Balances" className="grid grid-cols-1 divide-y divide-[var(--border)] border-y border-[var(--border)] md:grid-cols-3 md:divide-x md:divide-y-0">
-        <div className="py-6 md:pr-8">
+        <div className="py-5 sm:py-6 md:pr-8">
           <p className="text-[13px] font-medium text-[var(--fg-muted)]">
-            Shielded Balance (Private)
+            Private Balance
           </p>
-          <p className="mt-2 font-mono text-[28px] font-medium tabular-nums tracking-[-0.02em] text-[var(--fg)]">
+          <p className="mt-1.5 font-mono text-[24px] font-medium tabular-nums tracking-[-0.02em] text-[var(--fg)] sm:mt-2 sm:text-[28px]">
             {keys ? `${formatTusd8(shieldedBalance)} tUSD8` : "Locked"}
           </p>
           <p className="mt-1 text-[13px] text-[var(--fg-muted)]">
-            {keys
-              ? `${notes.filter((n) => n.direction === "incoming" && n.spendable && !n.spent).length} spendable notes`
-              : "Sign EIP-191 message to decrypt"}
+            {keys ? "Ready to send" : "Unlock to view"}
           </p>
         </div>
 
-        <div className="py-6 md:px-8">
+        <div className="py-5 sm:py-6 md:px-8">
           <p className="text-[13px] font-medium text-[var(--fg-muted)]">
-            Wallet tUSD8 (Available to Shield)
+            Wallet Balance
           </p>
-          <p className="mt-2 font-mono text-[28px] font-medium tabular-nums tracking-[-0.02em] text-[var(--fg)]">
+          <p className="mt-1.5 font-mono text-[24px] font-medium tabular-nums tracking-[-0.02em] text-[var(--fg)] sm:mt-2 sm:text-[28px]">
             {mounted && isConnected && walletTusd8 !== undefined
               ? `${formatTusd8(walletTusd8)} tUSD8`
               : "—"}
           </p>
           <p className="mt-1 text-[13px] text-[var(--fg-muted)]">
-            0.00 tUSD8 Zebracat protocol fee
+            Available to deposit
           </p>
         </div>
 
-        <div className="py-6 md:pl-8">
+        <div className="py-5 sm:py-6 md:pl-8">
           <p className="text-[13px] font-medium text-[var(--fg-muted)]">
             Gas Balance (tQDAY)
           </p>
-          <p className="mt-2 font-mono text-[28px] font-medium tabular-nums tracking-[-0.02em] text-[var(--fg)]">
+          <p className="mt-1.5 font-mono text-[24px] font-medium tabular-nums tracking-[-0.02em] text-[var(--fg)] sm:mt-2 sm:text-[28px]">
             {mounted && isConnected && tqdayBalance
               ? `${formatTqday(tqdayBalance.value)} tQDAY`
               : "—"}
@@ -133,7 +118,7 @@ export function DashboardView() {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 underline decoration-[var(--border-strong)] underline-offset-4 hover:text-[var(--fg)]"
             >
-              <span>Request tQDAY &amp; tUSD8 on QDay Faucet</span>
+              <span>Get test tokens on QDay Faucet</span>
               <HugeiconsIcon icon={Link01Icon} size={12} strokeWidth={1.7} color="currentColor" aria-hidden="true" />
             </a>
           </p>
@@ -141,10 +126,10 @@ export function DashboardView() {
       </section>
 
       {/* Primary action links */}
-      <div className="mt-8 flex flex-wrap items-center gap-3">
+      <div className="mt-6 grid grid-cols-2 gap-2.5 sm:mt-8 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
         <Link
           href="/send"
-          className="inline-flex h-10 items-center justify-center rounded-[8px] bg-[var(--cta-bg)] px-5 text-[14px] font-medium text-[var(--cta-fg)] transition-opacity duration-150 hover:opacity-90"
+          className="col-span-2 inline-flex h-10 items-center justify-center rounded-[8px] bg-[var(--cta-bg)] px-5 text-[14px] font-medium text-[var(--cta-fg)] transition-opacity duration-150 hover:opacity-90 sm:col-span-1"
         >
           Deposit / Send / Withdraw
         </Link>
@@ -152,31 +137,26 @@ export function DashboardView() {
           href="/receive"
           className="inline-flex h-10 items-center justify-center rounded-[8px] border border-[var(--border-strong)] px-4 text-[14px] font-medium text-[var(--fg)] transition-colors duration-150 hover:bg-[var(--bg-subtle)]"
         >
-          Receive QR &amp; Links
+          Receive
         </Link>
         <Link
           href="/activity"
           className="inline-flex h-10 items-center justify-center rounded-[8px] border border-[var(--border)] px-4 text-[14px] font-medium text-[var(--fg-muted)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:text-[var(--fg)]"
         >
-          Activity Ledger
+          Activity
         </Link>
         <Link
           href="/verify"
-          className="inline-flex h-10 items-center justify-center rounded-[8px] border border-[var(--border)] px-4 text-[14px] font-medium text-[var(--fg-muted)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:text-[var(--fg)]"
+          className="col-span-2 inline-flex h-10 items-center justify-center rounded-[8px] border border-[var(--border)] px-4 text-[14px] font-medium text-[var(--fg-muted)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:text-[var(--fg)] sm:col-span-1"
         >
-          Recovery &amp; Receipts
+          Verify &amp; Backup
         </Link>
       </div>
 
       {!poolConfigured ? (
         <div className="mt-8 rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-5 py-4">
           <p className="text-[14px] font-medium text-[var(--fg)]">
-            ShieldedPool contract address is not configured.
-          </p>
-          <p className="mt-1 text-[13px] text-[var(--fg-muted)]">
-            Deploy <span className="font-mono">ShieldedPool.sol</span> to QDay Aevum Testnet (44005) and set{" "}
-            <span className="font-mono">NEXT_PUBLIC_SHIELDED_POOL_ADDRESS</span> and{" "}
-            <span className="font-mono">NEXT_PUBLIC_SHIELDED_POOL_DEPLOY_BLOCK</span> to enable live event syncing and transactions.
+            Private wallet service is not configured yet.
           </p>
         </div>
       ) : null}
@@ -187,16 +167,13 @@ export function DashboardView() {
         </div>
       ) : null}
 
-      {/* Shielded Identity & Sync Section */}
+      {/* Private Account Section */}
       <section className="mt-10 border-t border-[var(--border)] pt-8">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h2 className="text-[18px] font-medium tracking-[-0.015em] text-[var(--fg)]">
-              Shielded Identity &amp; Browser Sync
+              Private Account
             </h2>
-            <p className="mt-1 text-[14px] text-[var(--fg-muted)]">
-              Keys live only in memory and owner-namespaced AES-256-GCM IndexedDB storage.
-            </p>
           </div>
 
           {!mounted || !isConnected ? (
@@ -208,7 +185,7 @@ export function DashboardView() {
               disabled={isUnlocking}
               className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-[8px] bg-[var(--cta-bg)] px-5 text-[14px] font-medium text-[var(--cta-fg)] transition-opacity duration-150 hover:opacity-90 disabled:cursor-wait disabled:opacity-70"
             >
-              {isUnlocking ? "Waiting for MetaMask…" : "Unlock Shielded Identity"}
+              {isUnlocking ? "Confirm in wallet…" : "Unlock Wallet"}
             </button>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
@@ -219,7 +196,7 @@ export function DashboardView() {
                 className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--border-strong)] px-3.5 text-[13px] font-medium text-[var(--fg)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <HugeiconsIcon icon={RefreshIcon} size={14} strokeWidth={1.7} color="currentColor" aria-hidden="true" />
-                <span>{isSyncing ? "Syncing…" : "Sync Logs"}</span>
+                <span>{isSyncing ? "Refreshing…" : "Refresh"}</span>
               </button>
               <button
                 type="button"
@@ -236,9 +213,9 @@ export function DashboardView() {
           <dl className="mt-6 divide-y divide-[var(--border)] border-y border-[var(--border)]">
             <div className="grid grid-cols-1 gap-2 py-3.5 sm:grid-cols-12 sm:items-center">
               <dt className="text-[13px] font-medium text-[var(--fg-muted)] sm:col-span-4">
-                Shielded Address (zc1…)
+                Private Address
               </dt>
-              <dd className="flex items-center justify-between gap-3 sm:col-span-8">
+              <dd className="flex min-w-0 flex-col items-start gap-2 sm:col-span-8 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <span className="font-mono text-[13px] break-all text-[var(--fg)]">
                   {shortenShieldedAddress(keys.shieldedAddress, 22, 16)}
                 </span>
@@ -261,7 +238,7 @@ export function DashboardView() {
 
             <div className="grid grid-cols-1 gap-2 py-3.5 sm:grid-cols-12 sm:items-center">
               <dt className="text-[13px] font-medium text-[var(--fg-muted)] sm:col-span-4">
-                Identity Fingerprint
+                Verification Code
               </dt>
               <dd className="font-mono text-[13px] tabular-nums text-[var(--fg)] sm:col-span-8">
                 {keys.identityFingerprint}
@@ -270,22 +247,15 @@ export function DashboardView() {
 
             <div className="grid grid-cols-1 gap-2 py-3.5 sm:grid-cols-12 sm:items-center">
               <dt className="text-[13px] font-medium text-[var(--fg-muted)] sm:col-span-4">
-                Event Sync Status
+                Status
               </dt>
               <dd className="text-[13px] text-[var(--fg)] sm:col-span-8">
                 {syncStageText ? (
                   <span>{syncStageText}</span>
                 ) : !poolConfigured ? (
-                  <span className="text-[var(--fg-muted)]">
-                    Waiting for ShieldedPool deployment ({SHIELDED_POOL_ADDRESS})
-                  </span>
+                  <span className="text-[var(--fg-muted)]">Not connected</span>
                 ) : (
-                  <span className="font-mono tabular-nums">
-                    Block {lastSyncedBlock !== null ? lastSyncedBlock.toString() : "—"} ·{" "}
-                    {tree.nextIndex} commitments · Root parity{" "}
-                    {rootParityOk ? "verified" : "mismatch"}
-                    {rejectedMalformed > 0 ? ` · ${rejectedMalformed} malformed rejected` : ""}
-                  </span>
+                  <span>{rootParityOk ? "Up to date" : "Syncing…"}</span>
                 )}
               </dd>
             </div>
@@ -293,11 +263,11 @@ export function DashboardView() {
         ) : null}
       </section>
 
-      {/* Recent Shielded Activity */}
+      {/* Recent Activity */}
       <section className="mt-10 border-t border-[var(--border)] pt-8">
         <div className="flex items-center justify-between">
           <h2 className="text-[18px] font-medium tracking-[-0.015em] text-[var(--fg)]">
-            Recent Shielded Activity
+            Recent Activity
           </h2>
           <Link
             href="/activity"
@@ -309,11 +279,11 @@ export function DashboardView() {
 
         {!keys ? (
           <p className="mt-4 text-[14px] text-[var(--fg-muted)]">
-            Unlock your shielded identity above to view your locally decrypted transaction history.
+            Unlock your wallet above to view your recent activity.
           </p>
         ) : recentTransactions.length === 0 ? (
           <p className="mt-4 text-[14px] text-[var(--fg-muted)]">
-            No shielded transactions found yet. Deposit tUSD8 on the Send page or share your Receive QR code.
+            No transactions yet. Deposit tUSD8 on the Send page or share your Receive address.
           </p>
         ) : (
           <div className="mt-4 divide-y divide-[var(--border)] border-y border-[var(--border)]">
@@ -340,18 +310,18 @@ export function DashboardView() {
                           {tx.senderStatus === "verified"
                             ? "Verified Sender"
                             : tx.senderStatus === "tampered"
-                              ? "Tampered Attribution"
-                              : "Anonymous"}
+                              ? "Unverified"
+                              : "Private"}
                         </span>
                       ) : null}
                     </div>
                     <p className="mt-1 text-[13px] text-[var(--fg-muted)]">
                       {tx.subtitle}
-                      {tx.memo ? ` · Memo: ${tx.memo}` : ""}
+                      {tx.memo ? ` · ${tx.memo}` : ""}
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end sm:gap-4">
                     <span
                       className={`font-mono text-[13px] font-medium tabular-nums ${
                         tx.balanceImpact === "in"

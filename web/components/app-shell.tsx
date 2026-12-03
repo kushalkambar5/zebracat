@@ -2,7 +2,6 @@
 
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useChainId, useConnection, useSwitchChain } from "wagmi";
-import { Footer } from "@/components/footer";
 import { Navbar } from "@/components/navbar";
 import {
   addQdayAevumNetwork,
@@ -81,11 +80,11 @@ export function AppShell({
       <Navbar />
       <main
         id="main-content"
-        className="mx-auto w-full max-w-[1120px] flex-1 px-6 pt-28 pb-20 sm:px-10"
+        className="mx-auto w-full max-w-[1120px] flex-1 px-4 pt-24 pb-24 sm:px-6 sm:pt-28 md:px-10 md:pb-20"
       >
         {isWrongNetwork ? (
-          <div className="mb-8 flex flex-col justify-between gap-4 rounded-[10px] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-5 py-4 sm:flex-row sm:items-center">
-            <div>
+          <div className="mb-8 flex flex-col justify-between gap-4 rounded-[10px] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-4 sm:flex-row sm:items-center sm:px-5">
+            <div className="min-w-0">
               <p className="text-[14px] font-medium text-[var(--fg)]">
                 Switch your wallet to QDay Aevum Testnet (Chain 44005).
               </p>
@@ -100,15 +99,15 @@ export function AppShell({
               type="button"
               onClick={handleSwitchNetwork}
               disabled={isSwitching}
-              className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-[8px] bg-[var(--cta-bg)] px-4 text-[13px] font-medium text-[var(--cta-fg)] transition-opacity duration-150 hover:opacity-90 disabled:opacity-60"
+              className="inline-flex h-10 w-full shrink-0 cursor-pointer items-center justify-center rounded-[8px] bg-[var(--cta-bg)] px-4 text-[13px] font-medium text-[var(--cta-fg)] transition-opacity duration-150 hover:opacity-90 disabled:opacity-60 sm:w-auto"
             >
               {isSwitching ? "Switching…" : "Switch to QDay Aevum"}
             </button>
           </div>
         ) : null}
 
-        <header className="border-b border-[var(--border)] pb-7">
-          <h1 className="text-[clamp(1.75rem,3vw,2.4rem)] font-medium tracking-[-0.025em] text-[var(--fg)]">
+        <header className="border-b border-[var(--border)] pb-5 sm:pb-7">
+          <h1 className="text-[clamp(1.5rem,4vw,2.4rem)] font-medium tracking-[-0.025em] text-[var(--fg)]">
             {title}
           </h1>
           {description ? (
@@ -118,9 +117,8 @@ export function AppShell({
           ) : null}
         </header>
 
-        <div className="mt-8">{children}</div>
+        <div className="mt-6 sm:mt-8">{children}</div>
       </main>
-      <Footer />
     </div>
   );
 }

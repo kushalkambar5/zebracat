@@ -48,7 +48,7 @@ export interface ActivityTransaction {
   notes: ShieldedNoteRecord[];
 }
 
-const INTERNAL_CHANGE_MEMOS = new Set(["Change", "Unshield change"]);
+const INTERNAL_CHANGE_MEMOS = new Set(["Change", "Unshield change", "Withdrawal change"]);
 const CONSOLIDATE_MEMO = "Consolidate shielded notes";
 
 function sumAmounts(notes: ShieldedNoteRecord[]): bigint {
@@ -174,7 +174,9 @@ export function buildActivityTransactions(params: {
       selfOutgoing.length > 0 &&
       !selfIncoming.some(
         (n) =>
-          n.memo === "Unshield change" || n.memo === CONSOLIDATE_MEMO
+          n.memo === "Unshield change" ||
+          n.memo === "Withdrawal change" ||
+          n.memo === CONSOLIDATE_MEMO
       );
 
     if (isDepositByEvent || isDepositByFallback) {
@@ -190,8 +192,8 @@ export function buildActivityTransactions(params: {
         amount,
         balanceImpact: "in",
         badgeLabel: "Deposit",
-        headline: `${formatTusd8(amount)} tUSD8 deposited to Shielded account`,
-        subtitle: "Public wallet → Shielded account",
+        headline: `${formatTusd8(amount)} tUSD8 deposited`,
+        subtitle: "Wallet → Private account",
         memo: cleanUserMemo(primary?.memo),
         receiptNote: primary,
         noteStatus: deriveNoteStatus(selfIncoming),
@@ -201,13 +203,15 @@ export function buildActivityTransactions(params: {
       continue;
     }
 
-    // 2. Withdrawal (Unshield): publicOutflow > 0, or unshield change fallback
+    // 2. Withdrawal: publicOutflow > 0, or withdrawal change fallback
     const isWithdrawalByEvent =
       txEvent !== undefined && txEvent.publicOutflow > 0n;
     const isWithdrawalByFallback =
       txEvent === undefined &&
       externalOutgoing.length === 0 &&
-      selfIncoming.some((n) => n.memo === "Unshield change");
+      selfIncoming.some(
+        (n) => n.memo === "Unshield change" || n.memo === "Withdrawal change"
+      );
 
     if (isWithdrawalByEvent || isWithdrawalByFallback) {
       const changeTotal = sumAmounts(selfIncoming);
@@ -228,9 +232,9 @@ export function buildActivityTransactions(params: {
         badgeLabel: "Withdrawal",
         headline:
           amount > 0n
-            ? `${formatTusd8(amount)} tUSD8 withdrawn to Public wallet`
-            : "Withdrawn to Public wallet",
-        subtitle: "Shielded account → Public wallet",
+            ? `${formatTusd8(amount)} tUSD8 withdrawn`
+            : "Withdrawn to wallet",
+        subtitle: "Private account → Wallet",
         changeAmount: changeTotal > 0n ? changeTotal : undefined,
         leafIndices,
         notes: txNotes,
@@ -251,7 +255,7 @@ export function buildActivityTransactions(params: {
         balanceImpact: "out",
         badgeLabel: "Sent",
         headline: `${formatTusd8(amount)} tUSD8 sent`,
-        subtitle: "Private shielded transfer",
+        subtitle: "Private transfer",
         memo: cleanUserMemo(primary.memo),
         senderStatus: primary.senderStatus,
         senderAddress: primary.senderAddress,
@@ -275,7 +279,7 @@ export function buildActivityTransactions(params: {
         balanceImpact: "in",
         badgeLabel: "Received",
         headline: `${formatTusd8(amount)} tUSD8 received`,
-        subtitle: "Private shielded transfer",
+        subtitle: "Private transfer",
         memo: cleanUserMemo(primary.memo),
         senderStatus: primary.senderStatus,
         senderAddress: primary.senderAddress,
@@ -287,7 +291,7 @@ export function buildActivityTransactions(params: {
       continue;
     }
 
-    // 5. Consolidate (Merge notes)
+    // 5. Consolidate (Combine balance)
     if (
       selfIncoming.length > 0 &&
       selfIncoming.some((n) => n.memo === CONSOLIDATE_MEMO)
@@ -300,9 +304,9 @@ export function buildActivityTransactions(params: {
         type: "consolidate",
         amount,
         balanceImpact: "neutral",
-        badgeLabel: "Merged",
-        headline: `${formatTusd8(amount)} tUSD8 notes merged`,
-        subtitle: "Consolidated shielded notes",
+        badgeLabel: "Combined",
+        headline: `${formatTusd8(amount)} tUSD8 combined`,
+        subtitle: "Balance combined",
         receiptNote: primary,
         noteStatus: deriveNoteStatus(selfIncoming),
         leafIndices,
@@ -311,7 +315,7 @@ export function buildActivityTransactions(params: {
       continue;
     }
 
-    // 6. Self-transfer (private transfer to own shielded address)
+    // 6. Self-transfer (private transfer to own private address)
     if (selfIncoming.length > 0 || selfOutgoing.length > 0) {
       const nonChangeNotes = selfIncoming.filter(
         (n) => !INTERNAL_CHANGE_MEMOS.has(n.memo)
@@ -337,7 +341,7 @@ export function buildActivityTransactions(params: {
         balanceImpact: "neutral",
         badgeLabel: "Self",
         headline: `${formatTusd8(amount)} tUSD8 self-transfer`,
-        subtitle: "Shielded account → Shielded account",
+        subtitle: "Private account → Private account",
         memo: cleanUserMemo(primary.memo),
         senderStatus: primary.senderStatus,
         senderAddress: primary.senderAddress,

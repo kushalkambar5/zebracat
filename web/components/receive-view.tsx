@@ -9,7 +9,7 @@ import { useConnection } from "wagmi";
 import { AppShell, useMounted } from "@/components/app-shell";
 import { ConnectWalletButton } from "@/components/connect-wallet-button";
 import { useShieldedWallet } from "@/components/shielded-wallet-provider";
-import { MAX_MEMO_BYTES_ANONYMOUS, MAX_MEMO_BYTES_AUTHENTICATED } from "@/lib/crypto";
+import { MAX_MEMO_BYTES_ANONYMOUS } from "@/lib/crypto";
 import { parseTusd8, utf8ByteLength } from "@/lib/format";
 
 export function ReceiveView() {
@@ -24,7 +24,6 @@ export function ReceiveView() {
 
   const amountValid = amountInput.trim() === "" || parseTusd8(amountInput) !== null;
   const memoBytes = utf8ByteLength(memoInput);
-  const memoExceedsAuth = memoBytes > MAX_MEMO_BYTES_AUTHENTICATED;
   const memoExceedsMax = memoBytes > MAX_MEMO_BYTES_ANONYMOUS;
 
   const paymentPath = useMemo(() => {
@@ -60,14 +59,11 @@ export function ReceiveView() {
   }
 
   return (
-    <AppShell
-      title="Receive Privately"
-      description="Share your compact zc1... shielded address or generate a stateless /pay link. Senders only need this off-chain identifier—no on-chain registration or backend server required."
-    >
+    <AppShell title="Receive">
       {!mounted || !isConnected ? (
         <div className="border-b border-[var(--border)] pb-8">
           <p className="text-[15px] text-[var(--fg-muted)]">
-            Connect your wallet to derive and display your deterministic zc1… shielded address.
+            Connect your wallet to view your receive address.
           </p>
           <div className="mt-4">
             <ConnectWalletButton />
@@ -76,7 +72,7 @@ export function ReceiveView() {
       ) : !keys ? (
         <div className="border-b border-[var(--border)] pb-8">
           <p className="text-[15px] text-[var(--fg-muted)]">
-            Unlock your shielded identity with one EIP-191 signature (costs zero gas) to display your QR code and generate payment links.
+            Unlock your private wallet to display your QR code and create payment links.
           </p>
           {error ? (
             <p className="mt-3 text-[14px] text-[var(--accent)]">{error}</p>
@@ -87,14 +83,14 @@ export function ReceiveView() {
             disabled={isUnlocking}
             className="mt-4 inline-flex h-10 cursor-pointer items-center justify-center rounded-[8px] bg-[var(--cta-bg)] px-5 text-[14px] font-medium text-[var(--cta-fg)] transition-opacity duration-150 hover:opacity-90 disabled:cursor-wait disabled:opacity-70"
           >
-            {isUnlocking ? "Waiting for MetaMask…" : "Unlock Shielded Identity"}
+            {isUnlocking ? "Confirm in wallet…" : "Unlock Wallet"}
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
-          {/* Left column: QR Code + Identity Fingerprint */}
-          <div className="lg:col-span-5">
-            <div className="inline-flex rounded-[8px] border border-[var(--border)] bg-[var(--bg-subtle)] p-0.5">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
+          {/* Left column: QR Code + Verification Code */}
+          <div className="min-w-0 lg:col-span-5">
+            <div className="grid w-full grid-cols-2 rounded-[8px] border border-[var(--border)] bg-[var(--bg-subtle)] p-0.5 sm:inline-flex sm:w-auto">
               <button
                 type="button"
                 onClick={() => setQrMode("address")}
@@ -105,7 +101,7 @@ export function ReceiveView() {
                     : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
                 }`}
               >
-                Shielded Address QR
+                Address QR
               </button>
               <button
                 type="button"
@@ -121,35 +117,37 @@ export function ReceiveView() {
               </button>
             </div>
 
-            <div className="mt-5 inline-block rounded-[12px] border border-[var(--border-strong)] bg-white p-5">
-              <QRCodeSVG
-                value={qrValue}
-                size={220}
-                bgColor="#ffffff"
-                fgColor="#000000"
-                level="M"
-              />
+            <div className="mt-5 flex justify-center sm:block">
+              <div className="inline-block max-w-full rounded-[12px] border border-[var(--border-strong)] bg-white p-4 sm:p-5 [&>svg]:h-auto [&>svg]:max-w-full">
+                <QRCodeSVG
+                  value={qrValue}
+                  size={220}
+                  bgColor="#ffffff"
+                  fgColor="#000000"
+                  level="M"
+                />
+              </div>
             </div>
 
             <div className="mt-6 border-t border-[var(--border)] pt-5">
               <p className="text-[12px] font-medium text-[var(--fg-muted)]">
-                Identity Fingerprint (Poseidon3)
+                Verification Code
               </p>
               <p className="mt-1 font-mono text-[15px] font-medium tabular-nums text-[var(--fg)]">
                 {keys.identityFingerprint}
               </p>
               <p className="mt-1.5 text-[13px] text-[var(--fg-muted)]">
-                Share this fingerprint out-of-band so payers can confirm your address before sending.
+                Share this code so senders can confirm your address before paying.
               </p>
             </div>
           </div>
 
-          {/* Right column: Full zc1... + Stateless Payment Link Generator */}
-          <div className="space-y-8 lg:col-span-7">
+          {/* Right column: Full Address + Payment Link */}
+          <div className="min-w-0 space-y-8 lg:col-span-7">
             <div>
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-[16px] font-medium text-[var(--fg)]">
-                  Your Shielded Address (zc1…)
+                  Your Private Address
                 </h2>
                 <button
                   type="button"
@@ -173,11 +171,8 @@ export function ReceiveView() {
 
             <div className="border-t border-[var(--border)] pt-8">
               <h2 className="text-[16px] font-medium text-[var(--fg)]">
-                Stateless Payment Link Generator
+                Request a Payment
               </h2>
-              <p className="mt-1 text-[13px] text-[var(--fg-muted)]">
-                Encodes your zc1… address, optional tUSD8 amount, and memo directly in the URL query string.
-              </p>
 
               <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
@@ -198,7 +193,7 @@ export function ReceiveView() {
                   />
                   {!amountValid ? (
                     <p className="mt-1 text-[12px] text-[var(--accent)]">
-                      Enter a positive amount with up to 6 decimals.
+                      Enter a valid amount.
                     </p>
                   ) : null}
                 </div>
@@ -208,12 +203,12 @@ export function ReceiveView() {
                     htmlFor="receive-memo"
                     className="block text-[13px] font-medium text-[var(--fg)]"
                   >
-                    Memo (optional)
+                    Note (optional)
                   </label>
                   <input
                     id="receive-memo"
                     type="text"
-                    placeholder="Invoice #42"
+                    placeholder="What's this for?"
                     value={memoInput}
                     onChange={(e) => setMemoInput(e.target.value)}
                     className="mt-1.5 h-10 w-full rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 text-[14px] text-[var(--fg)] placeholder:text-[var(--fg-subtle)]"
@@ -225,28 +220,25 @@ export function ReceiveView() {
                         : "text-[var(--fg-muted)]"
                     }`}
                   >
-                    {memoBytes} bytes ({MAX_MEMO_BYTES_AUTHENTICATED}B max with verified sender; {MAX_MEMO_BYTES_ANONYMOUS}B anonymous)
-                    {memoExceedsAuth && !memoExceedsMax
-                      ? " — sender must pay anonymously"
-                      : ""}
+                    {memoBytes} / {MAX_MEMO_BYTES_ANONYMOUS}
                   </p>
                 </div>
               </div>
 
               <div className="mt-5">
                 <p className="text-[12px] font-medium text-[var(--fg-muted)]">
-                  Shareable Link
+                  Payment Link
                 </p>
                 <p className="mt-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--bg-subtle)] p-3 font-mono text-[12px] leading-[1.55] break-all text-[var(--fg)]">
                   {paymentUrl}
                 </p>
 
-                <div className="mt-4 flex flex-wrap items-center gap-3">
+                <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                   <button
                     type="button"
                     onClick={() => void copyText("link", paymentUrl)}
                     disabled={!amountValid || memoExceedsMax}
-                    className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[8px] bg-[var(--cta-bg)] px-4 text-[14px] font-medium text-[var(--cta-fg)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-[var(--cta-bg)] px-4 text-[14px] font-medium text-[var(--cta-fg)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                   >
                     <HugeiconsIcon
                       icon={copiedTarget === "link" ? Tick02Icon : Copy01Icon}
@@ -260,9 +252,9 @@ export function ReceiveView() {
 
                   <Link
                     href={paymentPath}
-                    className="inline-flex h-10 items-center justify-center rounded-[8px] border border-[var(--border-strong)] px-4 text-[14px] font-medium text-[var(--fg)] transition-colors hover:bg-[var(--bg-subtle)]"
+                    className="inline-flex h-10 w-full items-center justify-center rounded-[8px] border border-[var(--border-strong)] px-4 text-[14px] font-medium text-[var(--fg)] transition-colors hover:bg-[var(--bg-subtle)] sm:w-auto"
                   >
-                    Preview Checkout
+                    Preview
                   </Link>
                 </div>
               </div>

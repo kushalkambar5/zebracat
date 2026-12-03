@@ -15,7 +15,6 @@ import {
   explorerTxUrl,
   formatTusd8,
   parseTusd8,
-  shortenHex,
   shortenShieldedAddress,
   utf8ByteLength,
 } from "@/lib/format";
@@ -116,11 +115,11 @@ export function PayView() {
   async function handlePayPrivately() {
     if (!keys || !address || !recipientValid || !parsedAmount || !memoValid) return;
     if (!poolConfigured) {
-      setTxError("ShieldedPool contract address is not configured yet.");
+      setTxError("Private wallet service is not configured yet.");
       return;
     }
     if (coinSelection?.status !== "selected") {
-      setTxError("Insufficient spendable notes or notes must be merged first.");
+      setTxError("Insufficient balance or balance needs to be combined first.");
       return;
     }
 
@@ -133,7 +132,7 @@ export function PayView() {
         useRelayer && relayerStatus?.relayerAddress
           ? relayerStatus.relayerAddress
           : address;
-      setStageText("Encrypting note & running sender pre-submission check…");
+      setStageText("Preparing payment…");
       const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
       const prepared = await prepareTransactPayload({
         chainId: BigInt(qdayAevum.id),
@@ -165,12 +164,12 @@ export function PayView() {
         ],
       });
 
-      setStageText("Generating Groth16 proof in Web Worker…");
+      setStageText("Preparing payment…");
       const { proof } = await generateTransactProof(prepared);
 
       let hash: Hex;
       if (useRelayer) {
-        setStageText("Submitting Private Payment via Relayer (gasless)…");
+        setStageText("Sending payment…");
         const relayed = await submitViaRelayer(
           proof,
           prepared.extData,
@@ -178,7 +177,7 @@ export function PayView() {
         );
         hash = relayed.txHash;
       } else {
-        setStageText("Confirm ShieldedPool.transact() in MetaMask…");
+        setStageText("Confirm payment in your wallet…");
         hash = await writeContractAsync({
           address: SHIELDED_POOL_ADDRESS,
           abi: SHIELDED_POOL_ABI,
@@ -188,24 +187,24 @@ export function PayView() {
         });
       }
 
-      setStageText("Waiting for QDay Aevum confirmation…");
+      setStageText("Confirming…");
       const publicClient = createAevumPublicClient();
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
       if (receipt.status !== "success") {
-        throw new Error("Transaction reverted on QDay Aevum.");
+        throw new Error("Payment failed.");
       }
 
       setTxHash(hash);
-      setStageText("Syncing updated shielded balance…");
+      setStageText("Updating balance…");
       await syncNow();
       setStageText(null);
     } catch (err) {
       const msg =
         err instanceof Error && /rejected|denied/i.test(err.message)
-          ? "Transaction signature cancelled in MetaMask."
+          ? "Transaction cancelled."
           : err instanceof Error
             ? err.message
-            : "Private payment failed.";
+            : "Payment failed.";
       setTxError(msg);
       setStageText(null);
     } finally {
@@ -214,17 +213,14 @@ export function PayView() {
   }
 
   return (
-    <AppShell
-      title="Private Payment Checkout"
-      description="Stateless link settlement inside ShieldedPool.sol with zero Zebracat protocol fees."
-    >
+    <AppShell title="Send Payment">
       {!initialShielded || !recipientValid ? (
         <div className="rounded-[10px] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-5 py-4">
           <p className="text-[15px] font-medium text-[var(--fg)]">
-            Invalid or missing shielded payment address.
+            Invalid payment link.
           </p>
           <p className="mt-1 text-[13px] text-[var(--fg-muted)]">
-            Expected a valid <span className="font-mono">?shielded=zc1…</span> query parameter. Ask the recipient for a fresh payment link or generate one on Receive.
+            Ask the recipient for a valid payment link or create one on the Receive page.
           </p>
           <Link
             href="/receive"
@@ -238,7 +234,7 @@ export function PayView() {
           <dl className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
             <div className="grid grid-cols-1 gap-2 py-3.5 sm:grid-cols-12">
               <dt className="text-[13px] font-medium text-[var(--fg-muted)] sm:col-span-4">
-                Recipient (zc1…)
+                Recipient
               </dt>
               <dd className="font-mono text-[13px] break-all text-[var(--fg)] sm:col-span-8">
                 {shortenShieldedAddress(initialShielded, 22, 16)}
@@ -246,7 +242,7 @@ export function PayView() {
             </div>
             <div className="grid grid-cols-1 gap-2 py-3.5 sm:grid-cols-12">
               <dt className="text-[13px] font-medium text-[var(--fg-muted)] sm:col-span-4">
-                Identity Fingerprint
+                Verification Code
               </dt>
               <dd className="font-mono text-[13px] tabular-nums text-[var(--fg)] sm:col-span-8">
                 {recipientFingerprint}
@@ -254,12 +250,10 @@ export function PayView() {
             </div>
             <div className="grid grid-cols-1 gap-2 py-3.5 sm:grid-cols-12">
               <dt className="text-[13px] font-medium text-[var(--fg-muted)] sm:col-span-4">
-                Zebracat Protocol Fee
+                Fee
               </dt>
               <dd className="font-mono text-[13px] text-[var(--fg)] sm:col-span-8">
-                {useRelayer
-                  ? "0.00 tUSD8 (gas covered by relayer)"
-                  : "0.00 tUSD8 (gas paid in tQDAY)"}
+                {useRelayer ? "0.00 tUSD8 (Gasless)" : "0.00 tUSD8"}
               </dd>
             </div>
           </dl>
@@ -267,14 +261,14 @@ export function PayView() {
           {!mounted || !isConnected ? (
             <div>
               <p className="mb-3 text-[14px] text-[var(--fg-muted)]">
-                Connect your wallet to unlock your shielded balance and settle this payment.
+                Connect your wallet to complete this payment.
               </p>
               <ConnectWalletButton />
             </div>
           ) : !keys ? (
             <div>
               <p className="mb-3 text-[14px] text-[var(--fg-muted)]">
-                Unlock your shielded identity via one EIP-191 signature to load your spendable notes.
+                Unlock your private wallet to continue.
               </p>
               <button
                 type="button"
@@ -282,14 +276,14 @@ export function PayView() {
                 disabled={isUnlocking}
                 className="inline-flex h-10 cursor-pointer items-center justify-center rounded-[8px] bg-[var(--cta-bg)] px-5 text-[14px] font-medium text-[var(--cta-fg)] hover:opacity-90 disabled:opacity-70"
               >
-                {isUnlocking ? "Waiting for MetaMask…" : "Unlock Shielded Identity"}
+                {isUnlocking ? "Confirm in wallet…" : "Unlock Wallet"}
               </button>
             </div>
           ) : (
             <div className="space-y-5">
               <div className="flex items-baseline justify-between border-b border-[var(--border)] pb-3">
                 <span className="text-[13px] text-[var(--fg-muted)]">
-                  Your Shielded Balance
+                  Your Private Balance
                 </span>
                 <span className="font-mono text-[16px] font-medium tabular-nums text-[var(--fg)]">
                   {formatTusd8(shieldedBalance)} tUSD8
@@ -319,18 +313,18 @@ export function PayView() {
                   htmlFor="pay-memo"
                   className="block text-[13px] font-medium text-[var(--fg)]"
                 >
-                  Memo (encrypted inside event)
+                  Note (optional)
                 </label>
                 <input
                   id="pay-memo"
                   type="text"
-                  placeholder="Invoice reference"
+                  placeholder="What's this for?"
                   value={memoInput}
                   onChange={(e) => setMemoInput(e.target.value)}
                   className="mt-1.5 h-10 w-full rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 text-[14px] text-[var(--fg)]"
                 />
                 <p className={`mt-1 text-[12px] ${memoValid ? "text-[var(--fg-muted)]" : "text-[var(--accent)]"}`}>
-                  {memoBytes} / {maxMemoBytes} UTF-8 bytes
+                  {memoBytes} / {maxMemoBytes}
                 </p>
               </div>
 
@@ -342,7 +336,7 @@ export function PayView() {
                   className="mt-1 h-4 w-4 accent-[var(--accent)]"
                 />
                 <span className="text-[13px] leading-[1.5] text-[var(--fg-muted)]">
-                  Attach <strong className="font-medium text-[var(--fg)]">Verified Sender (Ed25519)</strong> signature bound to commitment C so the recipient can verify you paid them.
+                  Let the recipient verify that I sent this payment.
                 </span>
               </label>
 
@@ -350,47 +344,45 @@ export function PayView() {
                 <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center">
                   <div>
                     <p className="text-[13px] font-medium text-[var(--fg)]">
-                      Transaction Submission
+                      Gas Fee
                     </p>
                     <p className="mt-0.5 text-[12px] text-[var(--fg-muted)]">
-                      {useRelayer && relayerStatus?.relayerAddress
-                        ? `Relayer (${shortenHex(relayerStatus.relayerAddress, 6, 4)}) pays tQDAY gas — your EOA is hidden on-chain.`
-                        : !relayerAvailable
-                          ? "Built-in relayer is not active on this deployment — using Direct Wallet fallback."
-                          : "Direct Wallet mode: your MetaMask EOA pays tQDAY gas and appears as submitter on-chain."}
+                      {useRelayer
+                        ? "Gasless — no gas fee required."
+                        : "Paid from your wallet (tQDAY)."}
                     </p>
                   </div>
                   {relayerAvailable ? (
                     <div
                       role="radiogroup"
-                      aria-label="Submission mode"
-                      className="inline-flex shrink-0 gap-1 rounded-[8px] border border-[var(--border)] bg-[var(--bg-elevated)] p-0.5"
+                      aria-label="Gas fee mode"
+                      className="grid w-full shrink-0 grid-cols-2 gap-1 rounded-[8px] border border-[var(--border)] bg-[var(--bg-elevated)] p-0.5 sm:inline-flex sm:w-auto"
                     >
                       <button
                         type="button"
                         role="radio"
                         aria-checked={submissionMode === "relayer"}
                         onClick={() => setSubmissionMode("relayer")}
-                        className={`h-7 cursor-pointer rounded-[6px] px-2.5 text-[12px] font-medium transition-colors ${
+                        className={`h-8 cursor-pointer rounded-[6px] px-2.5 text-[12px] font-medium transition-colors sm:h-7 ${
                           submissionMode === "relayer"
                             ? "bg-[var(--cta-bg)] text-[var(--cta-fg)]"
                             : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
                         }`}
                       >
-                        Private Relayer
+                        Gasless
                       </button>
                       <button
                         type="button"
                         role="radio"
                         aria-checked={submissionMode === "direct"}
                         onClick={() => setSubmissionMode("direct")}
-                        className={`h-7 cursor-pointer rounded-[6px] px-2.5 text-[12px] font-medium transition-colors ${
+                        className={`h-8 cursor-pointer rounded-[6px] px-2.5 text-[12px] font-medium transition-colors sm:h-7 ${
                           submissionMode === "direct"
                             ? "bg-[var(--cta-bg)] text-[var(--cta-fg)]"
                             : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
                         }`}
                       >
-                        Direct Wallet
+                        My Wallet
                       </button>
                     </div>
                   ) : null}
@@ -399,18 +391,18 @@ export function PayView() {
 
               {coinSelection?.status === "needs_merge" ? (
                 <div className="rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3 text-[13px] text-[var(--fg)]">
-                  Max single-tx sendable (top 2 notes):{" "}
+                  Max per send:{" "}
                   <span className="font-mono">{formatTusd8(coinSelection.maxSingleTx)} tUSD8</span>.{" "}
                   <Link href="/send" className="underline underline-offset-4">
-                    Merge Notes on Send page
+                    Combine your balance on the Send page
                   </Link>{" "}
                   first.
                 </div>
               ) : coinSelection?.status === "insufficient_balance" && parsedAmount ? (
                 <p className="text-[13px] text-[var(--accent)]">
-                  Insufficient shielded balance.{" "}
+                  Insufficient private balance.{" "}
                   <Link href="/send" className="underline underline-offset-4">
-                    Shield tUSD8 on the Send page
+                    Deposit tUSD8 on the Send page
                   </Link>{" "}
                   first.
                 </p>
@@ -429,7 +421,7 @@ export function PayView() {
               {txHash ? (
                 <div className="rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3.5">
                   <p className="text-[14px] font-medium text-[var(--fg)]">
-                    Private payment confirmed on QDay Aevum.
+                    Payment confirmed.
                   </p>
                   <a
                     href={explorerTxUrl(txHash)}
@@ -437,7 +429,7 @@ export function PayView() {
                     rel="noopener noreferrer"
                     className="mt-1 inline-flex items-center gap-1.5 font-mono text-[13px] text-[var(--fg)] underline decoration-[var(--border-strong)] underline-offset-4"
                   >
-                    <span>View on Aevum Explorer</span>
+                    <span>View on Explorer</span>
                     <HugeiconsIcon icon={Link01Icon} size={13} strokeWidth={1.7} color="currentColor" aria-hidden="true" />
                   </a>
                 </div>
@@ -454,13 +446,9 @@ export function PayView() {
                   !memoValid ||
                   coinSelection?.status !== "selected"
                 }
-                className="inline-flex h-11 cursor-pointer items-center justify-center rounded-[10px] bg-[var(--cta-bg)] px-6 text-[15px] font-medium text-[var(--cta-fg)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-[10px] bg-[var(--cta-bg)] px-6 text-[15px] font-medium text-[var(--cta-fg)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               >
-                {isSubmitting
-                  ? "Processing Private Payment…"
-                  : useRelayer
-                    ? "Pay Privately (Gasless)"
-                    : "Pay Privately"}
+                {isSubmitting ? "Sending…" : "Pay Privately"}
               </button>
             </div>
           )}

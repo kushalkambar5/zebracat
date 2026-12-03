@@ -13,7 +13,6 @@ import {
   explorerTxUrl,
   formatTusd8,
   parseTusd8,
-  shortenHex,
   utf8ByteLength,
 } from "@/lib/format";
 import {
@@ -158,7 +157,7 @@ export function SendView() {
         mergeUsesRelayer && relayerStatus?.relayerAddress
           ? relayerStatus.relayerAddress
           : address;
-      setStageText("Consolidating top 2 shielded notes (pre-check)…");
+      setStageText("Preparing balance…");
       const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
       const prepared = await prepareTransactPayload({
         chainId: BigInt(qdayAevum.id),
@@ -180,12 +179,12 @@ export function SendView() {
         ],
       });
 
-      setStageText("Generating Groth16 proof in Web Worker…");
+      setStageText("Preparing transaction…");
       const { proof } = await generateTransactProof(prepared);
 
       let hash: Hex;
       if (mergeUsesRelayer) {
-        setStageText("Submitting Merge Notes via Private Relayer (gasless)…");
+        setStageText("Submitting…");
         const relayed = await submitViaRelayer(
           proof,
           prepared.extData,
@@ -193,7 +192,7 @@ export function SendView() {
         );
         hash = relayed.txHash;
       } else {
-        setStageText("Confirm Merge Notes transaction in MetaMask…");
+        setStageText("Confirm in your wallet…");
         hash = await writeContractAsync({
           address: SHIELDED_POOL_ADDRESS,
           abi: SHIELDED_POOL_ABI,
@@ -203,24 +202,24 @@ export function SendView() {
         });
       }
 
-      setStageText("Waiting for confirmation on QDay Aevum…");
+      setStageText("Confirming…");
       const publicClient = createAevumPublicClient();
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
       if (receipt.status !== "success") {
-        throw new Error("Merge Notes transaction reverted.");
+        throw new Error("Could not combine balance.");
       }
 
       setTxHash(hash);
-      setStageText("Syncing consolidated note…");
+      setStageText("Updating balance…");
       await syncNow();
       setStageText(null);
     } catch (err) {
       setTxError(
         err instanceof Error && /rejected|denied/i.test(err.message)
-          ? "Signature cancelled in MetaMask."
+          ? "Transaction cancelled."
           : err instanceof Error
             ? err.message
-            : "Merge Notes failed."
+            : "Could not combine balance."
       );
       setStageText(null);
     } finally {
@@ -231,7 +230,7 @@ export function SendView() {
   async function handleSubmit() {
     if (!keys || !address || !parsedAmount) return;
     if (!poolConfigured) {
-      setTxError("ShieldedPool contract address is not configured yet.");
+      setTxError("Private wallet service is not configured yet.");
       return;
     }
 
@@ -245,12 +244,12 @@ export function SendView() {
 
       if (tab === "shield") {
         if (walletTusd8 !== undefined && parsedAmount > walletTusd8) {
-          throw new Error("Insufficient wallet tUSD8 balance.");
+          throw new Error("Insufficient wallet balance.");
         }
 
         const currentAllowance = allowance ?? 0n;
         if (currentAllowance < parsedAmount) {
-          setStageText("Approving tUSD8 allowance for ShieldedPool…");
+          setStageText("Approving tUSD8 in your wallet…");
           const approveHash = await writeContractAsync({
             address: TUSD8_ADDRESS,
             abi: ERC20_ABI,
@@ -262,12 +261,12 @@ export function SendView() {
             hash: approveHash,
           });
           if (approveReceipt.status !== "success") {
-            throw new Error("tUSD8.approve() reverted.");
+            throw new Error("Approval failed.");
           }
           await refetchAllowance();
         }
 
-        setStageText("Encrypting shielded note & running pre-submission check…");
+        setStageText("Preparing deposit…");
         const prepared = await prepareTransactPayload({
           chainId: BigInt(qdayAevum.id),
           poolAddress: SHIELDED_POOL_ADDRESS,
@@ -288,10 +287,10 @@ export function SendView() {
           ],
         });
 
-        setStageText("Generating Groth16 proof in Web Worker…");
+        setStageText("Preparing deposit…");
         const { proof } = await generateTransactProof(prepared);
 
-        setStageText("Confirm Shield transaction in MetaMask…");
+        setStageText("Confirm deposit in your wallet…");
         const hash = await writeContractAsync({
           address: SHIELDED_POOL_ADDRESS,
           abi: SHIELDED_POOL_ABI,
@@ -300,20 +299,20 @@ export function SendView() {
           chainId: qdayAevum.id,
         });
 
-        setStageText("Waiting for confirmation on QDay Aevum…");
+        setStageText("Confirming…");
         const receipt = await publicClient.waitForTransactionReceipt({ hash });
         if (receipt.status !== "success") {
-          throw new Error("Shield transaction reverted.");
+          throw new Error("Deposit failed.");
         }
 
         setTxHash(hash);
         await refetchWalletTusd8();
       } else if (tab === "transfer") {
         if (!shieldedRecipientValid || !memoValid) {
-          throw new Error("Enter a valid zc1… recipient and memo within byte limit.");
+          throw new Error("Enter a valid recipient address and note.");
         }
         if (coinSelection?.status !== "selected") {
-          throw new Error("Select or merge spendable notes before sending.");
+          throw new Error("Combine your balance first to send this amount.");
         }
 
         const submitterAddr =
@@ -321,7 +320,7 @@ export function SendView() {
             ? relayerStatus.relayerAddress
             : address;
 
-        setStageText("Encrypting note & running sender pre-submission check…");
+        setStageText("Preparing transfer…");
         const prepared = await prepareTransactPayload({
           chainId: BigInt(qdayAevum.id),
           poolAddress: SHIELDED_POOL_ADDRESS,
@@ -352,12 +351,12 @@ export function SendView() {
           ],
         });
 
-        setStageText("Generating Groth16 proof in Web Worker…");
+        setStageText("Preparing transfer…");
         const { proof } = await generateTransactProof(prepared);
 
         let hash: Hex;
         if (useRelayer) {
-          setStageText("Submitting Private Transfer via Relayer (gasless)…");
+          setStageText("Sending…");
           const relayed = await submitViaRelayer(
             proof,
             prepared.extData,
@@ -365,7 +364,7 @@ export function SendView() {
           );
           hash = relayed.txHash;
         } else {
-          setStageText("Confirm Private Transfer in MetaMask…");
+          setStageText("Confirm transfer in your wallet…");
           hash = await writeContractAsync({
             address: SHIELDED_POOL_ADDRESS,
             abi: SHIELDED_POOL_ABI,
@@ -375,19 +374,19 @@ export function SendView() {
           });
         }
 
-        setStageText("Waiting for confirmation on QDay Aevum…");
+        setStageText("Confirming…");
         const receipt = await publicClient.waitForTransactionReceipt({ hash });
         if (receipt.status !== "success") {
-          throw new Error("Private transfer reverted.");
+          throw new Error("Transfer failed.");
         }
 
         setTxHash(hash);
       } else {
         if (!unshieldAddrValid) {
-          throw new Error("Enter a valid 0x… destination address.");
+          throw new Error("Enter a valid destination wallet address.");
         }
         if (coinSelection?.status !== "selected") {
-          throw new Error("Select or merge spendable notes before unshielding.");
+          throw new Error("Combine your balance first to withdraw this amount.");
         }
 
         const submitterAddr =
@@ -395,7 +394,7 @@ export function SendView() {
             ? relayerStatus.relayerAddress
             : address;
 
-        setStageText("Preparing Unshield proof & self-verification…");
+        setStageText("Preparing withdrawal…");
         const prepared = await prepareTransactPayload({
           chainId: BigInt(qdayAevum.id),
           poolAddress: SHIELDED_POOL_ADDRESS,
@@ -414,18 +413,18 @@ export function SendView() {
                   {
                     amount: coinSelection.changeAmount,
                     recipientAddress: keys.shieldedAddress,
-                    memo: "Unshield change",
+                    memo: "Withdrawal change",
                   },
                 ]
               : [],
         });
 
-        setStageText("Generating Groth16 proof in Web Worker…");
+        setStageText("Preparing withdrawal…");
         const { proof } = await generateTransactProof(prepared);
 
         let hash: Hex;
         if (useRelayer) {
-          setStageText("Submitting Unshield via Relayer (gasless)…");
+          setStageText("Submitting withdrawal…");
           const relayed = await submitViaRelayer(
             proof,
             prepared.extData,
@@ -433,7 +432,7 @@ export function SendView() {
           );
           hash = relayed.txHash;
         } else {
-          setStageText("Confirm Unshield transaction in MetaMask…");
+          setStageText("Confirm withdrawal in your wallet…");
           hash = await writeContractAsync({
             address: SHIELDED_POOL_ADDRESS,
             abi: SHIELDED_POOL_ABI,
@@ -443,23 +442,23 @@ export function SendView() {
           });
         }
 
-        setStageText("Waiting for confirmation on QDay Aevum…");
+        setStageText("Confirming…");
         const receipt = await publicClient.waitForTransactionReceipt({ hash });
         if (receipt.status !== "success") {
-          throw new Error("Unshield transaction reverted.");
+          throw new Error("Withdrawal failed.");
         }
 
         setTxHash(hash);
         await refetchWalletTusd8();
       }
 
-      setStageText("Syncing ShieldedPool logs…");
+      setStageText("Updating balance…");
       await syncNow();
       setStageText(null);
     } catch (err) {
       setTxError(
         err instanceof Error && /rejected|denied/i.test(err.message)
-          ? "Transaction signature cancelled in MetaMask."
+          ? "Transaction cancelled."
           : err instanceof Error
             ? err.message
             : "Transaction failed."
@@ -485,20 +484,17 @@ export function SendView() {
         : unshieldAddrValid && coinSelection?.status === "selected");
 
   return (
-    <AppShell
-      title="Shield, Send & Unshield"
-      description="All shielded operations run client-side Groth16 proofs in a Web Worker with 0.00 tUSD8 protocol fees, and Private Transfers / Unshields can submit gaslessly via the built-in Relayer to keep your EOA hidden."
-    >
+    <AppShell title="Deposit, Send & Withdraw">
       {/* Top hairline summary */}
       <div className="grid grid-cols-1 divide-y divide-[var(--border)] border-y border-[var(--border)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         <div className="py-4 sm:pr-6">
-          <p className="text-[12px] text-[var(--fg-muted)]">Shielded Balance</p>
+          <p className="text-[12px] text-[var(--fg-muted)]">Private Balance</p>
           <p className="mt-1 font-mono text-[20px] font-medium tabular-nums text-[var(--fg)]">
             {keys ? `${formatTusd8(shieldedBalance)} tUSD8` : "Locked"}
           </p>
         </div>
         <div className="py-4 sm:px-6">
-          <p className="text-[12px] text-[var(--fg-muted)]">Wallet tUSD8</p>
+          <p className="text-[12px] text-[var(--fg-muted)]">Wallet Balance</p>
           <p className="mt-1 font-mono text-[20px] font-medium tabular-nums text-[var(--fg)]">
             {mounted && isConnected && walletTusd8 !== undefined
               ? `${formatTusd8(walletTusd8)} tUSD8`
@@ -506,7 +502,7 @@ export function SendView() {
           </p>
         </div>
         <div className="py-4 sm:pl-6">
-          <p className="text-[12px] text-[var(--fg-muted)]">Protocol Fee</p>
+          <p className="text-[12px] text-[var(--fg-muted)]">Fee</p>
           <p className="mt-1 font-mono text-[20px] font-medium tabular-nums text-[var(--fg)]">
             0.00 tUSD8
           </p>
@@ -516,14 +512,14 @@ export function SendView() {
       {!mounted || !isConnected ? (
         <div className="mt-8">
           <p className="mb-3 text-[14px] text-[var(--fg-muted)]">
-            Connect your EVM wallet to Shield, Private Transfer, or Unshield tUSD8.
+            Connect your wallet to deposit, send, or withdraw tUSD8.
           </p>
           <ConnectWalletButton />
         </div>
       ) : !keys ? (
         <div className="mt-8">
           <p className="mb-3 text-[14px] text-[var(--fg-muted)]">
-            Unlock your shielded identity with one EIP-191 signature to prepare zero-knowledge notes.
+            Unlock your private wallet to continue.
           </p>
           <button
             type="button"
@@ -531,21 +527,21 @@ export function SendView() {
             disabled={isUnlocking}
             className="inline-flex h-10 cursor-pointer items-center justify-center rounded-[8px] bg-[var(--cta-bg)] px-5 text-[14px] font-medium text-[var(--cta-fg)] hover:opacity-90 disabled:opacity-70"
           >
-            {isUnlocking ? "Waiting for MetaMask…" : "Unlock Shielded Identity"}
+            {isUnlocking ? "Confirm in wallet…" : "Unlock Wallet"}
           </button>
         </div>
       ) : (
         <div className="mt-8 max-w-[680px]">
           <div
             role="tablist"
-            aria-label="Shielded operation"
-            className="inline-flex w-full flex-wrap gap-1 rounded-[10px] border border-[var(--border)] bg-[var(--bg-subtle)] p-1 sm:w-auto"
+            aria-label="Transaction type"
+            className="grid w-full grid-cols-3 gap-1 rounded-[10px] border border-[var(--border)] bg-[var(--bg-subtle)] p-1 sm:inline-flex sm:w-auto"
           >
             {(
               [
-                { id: "shield", label: "Shield (Deposit)" },
-                { id: "transfer", label: "Private Transfer" },
-                { id: "unshield", label: "Unshield (Withdraw)" },
+                { id: "shield", label: "Deposit" },
+                { id: "transfer", label: "Send" },
+                { id: "unshield", label: "Withdraw" },
               ] as const
             ).map((item) => (
               <button
@@ -554,7 +550,7 @@ export function SendView() {
                 role="tab"
                 aria-selected={tab === item.id}
                 onClick={() => resetFeedback(item.id)}
-                className={`h-9 flex-1 cursor-pointer rounded-[6px] px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors sm:flex-initial ${
+                className={`h-9 cursor-pointer rounded-[6px] px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors sm:px-3.5 ${
                   tab === item.id
                     ? "bg-[var(--bg-elevated)] text-[var(--fg)] shadow-[0_1px_2px_rgba(0,0,0,0.08)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.12)]"
                     : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
@@ -572,23 +568,23 @@ export function SendView() {
                   htmlFor="send-zc1"
                   className="block text-[13px] font-medium text-[var(--fg)]"
                 >
-                  Recipient Shielded Address (zc1…)
+                  Recipient Address
                 </label>
                 <input
                   id="send-zc1"
                   type="text"
-                  placeholder="zc1q..."
+                  placeholder="zc1..."
                   value={recipientShielded}
                   onChange={(e) => setRecipientShielded(e.target.value)}
                   className="mt-1.5 h-10 w-full rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 font-mono text-[13px] text-[var(--fg)] placeholder:text-[var(--fg-subtle)]"
                 />
                 {trimmedShielded && !shieldedRecipientValid ? (
                   <p className="mt-1 text-[12px] text-[var(--accent)]">
-                    Invalid zc1… Extended Bech32m shielded address.
+                    Enter a valid private address.
                   </p>
                 ) : recipientFingerprint ? (
                   <p className="mt-1 font-mono text-[12px] text-[var(--fg-muted)]">
-                    Identity Fingerprint: {recipientFingerprint}
+                    Verification Code: {recipientFingerprint}
                   </p>
                 ) : null}
               </div>
@@ -601,7 +597,7 @@ export function SendView() {
                     htmlFor="unshield-addr"
                     className="block text-[13px] font-medium text-[var(--fg)]"
                   >
-                    Destination EVM Address (0x…)
+                    Destination Wallet Address
                   </label>
                   {address ? (
                     <button
@@ -609,7 +605,7 @@ export function SendView() {
                       onClick={() => setUnshieldAddress(address)}
                       className="cursor-pointer text-[12px] font-medium text-[var(--fg-muted)] underline underline-offset-4 hover:text-[var(--fg)]"
                     >
-                      Use Connected Wallet
+                      Use My Wallet
                     </button>
                   ) : null}
                 </div>
@@ -623,7 +619,7 @@ export function SendView() {
                 />
                 {trimmedUnshieldAddr && !unshieldAddrValid ? (
                   <p className="mt-1 text-[12px] text-[var(--accent)]">
-                    Enter a valid 20-byte EVM address.
+                    Enter a valid wallet address.
                   </p>
                 ) : null}
               </div>
@@ -643,7 +639,7 @@ export function SendView() {
                     onClick={() => setAmountInput(formatTusd8(walletTusd8, 0).replace(/,/g, ""))}
                     className="cursor-pointer text-[12px] font-medium text-[var(--fg-muted)] underline underline-offset-4 hover:text-[var(--fg)]"
                   >
-                    Max Wallet ({formatTusd8(walletTusd8)})
+                    Max ({formatTusd8(walletTusd8)})
                   </button>
                 ) : tab !== "shield" && shieldedBalance > 0n ? (
                   <button
@@ -651,7 +647,7 @@ export function SendView() {
                     onClick={() => setAmountInput(formatTusd8(shieldedBalance, 0).replace(/,/g, ""))}
                     className="cursor-pointer text-[12px] font-medium text-[var(--fg-muted)] underline underline-offset-4 hover:text-[var(--fg)]"
                   >
-                    Max Shielded ({formatTusd8(shieldedBalance)})
+                    Max ({formatTusd8(shieldedBalance)})
                   </button>
                 ) : null}
               </div>
@@ -666,14 +662,14 @@ export function SendView() {
               />
               {amountInput.trim() !== "" && !parsedAmount ? (
                 <p className="mt-1 text-[12px] text-[var(--accent)]">
-                  Enter a positive tUSD8 amount with up to 6 decimals.
+                  Enter a valid amount.
                 </p>
               ) : tab === "shield" &&
                 parsedAmount &&
                 walletTusd8 !== undefined &&
                 parsedAmount > walletTusd8 ? (
                 <p className="mt-1 text-[12px] text-[var(--accent)]">
-                  Amount exceeds your wallet tUSD8 balance.
+                  Amount exceeds your wallet balance.
                 </p>
               ) : null}
             </div>
@@ -684,12 +680,12 @@ export function SendView() {
                   htmlFor="send-memo"
                   className="block text-[13px] font-medium text-[var(--fg)]"
                 >
-                  Encrypted Memo (optional)
+                  Note (optional)
                 </label>
                 <input
                   id="send-memo"
                   type="text"
-                  placeholder={tab === "shield" ? "Treasury deposit" : "Invoice #42"}
+                  placeholder={tab === "shield" ? "Deposit note" : "What's this for?"}
                   value={memoInput}
                   onChange={(e) => setMemoInput(e.target.value)}
                   className="mt-1.5 h-10 w-full rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 text-[14px] text-[var(--fg)] placeholder:text-[var(--fg-subtle)]"
@@ -699,7 +695,7 @@ export function SendView() {
                     memoValid ? "text-[var(--fg-muted)]" : "text-[var(--accent)]"
                   }`}
                 >
-                  {memoBytes} / {maxMemoBytes} UTF-8 bytes
+                  {memoBytes} / {maxMemoBytes}
                 </p>
               </div>
             ) : null}
@@ -713,7 +709,7 @@ export function SendView() {
                   className="mt-1 h-4 w-4 accent-[var(--accent)]"
                 />
                 <span className="text-[13px] leading-[1.5] text-[var(--fg-muted)]">
-                  Attach <strong className="font-medium text-[var(--fg)]">Verified Sender (Ed25519)</strong> signature inside the encrypted note so the recipient can verify your zc1… identity.
+                  Let the recipient verify that I sent this payment.
                 </span>
               </label>
             ) : null}
@@ -723,47 +719,45 @@ export function SendView() {
                 <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center">
                   <div>
                     <p className="text-[13px] font-medium text-[var(--fg)]">
-                      Transaction Submission
+                      Gas Fee
                     </p>
                     <p className="mt-0.5 text-[12px] text-[var(--fg-muted)]">
-                      {useRelayer && relayerStatus?.relayerAddress
-                        ? `Relayer (${shortenHex(relayerStatus.relayerAddress, 6, 4)}) pays tQDAY gas — your EOA is hidden on-chain.`
-                        : !relayerAvailable
-                          ? "Built-in relayer is not active on this deployment — using Direct Wallet fallback."
-                          : "Direct Wallet mode: your MetaMask EOA pays tQDAY gas and appears as submitter on-chain."}
+                      {useRelayer
+                        ? "Gasless — no gas fee required."
+                        : "Paid from your wallet (tQDAY)."}
                     </p>
                   </div>
                   {relayerAvailable ? (
                     <div
                       role="radiogroup"
-                      aria-label="Submission mode"
-                      className="inline-flex shrink-0 gap-1 rounded-[8px] border border-[var(--border)] bg-[var(--bg-elevated)] p-0.5"
+                      aria-label="Gas fee mode"
+                      className="grid w-full shrink-0 grid-cols-2 gap-1 rounded-[8px] border border-[var(--border)] bg-[var(--bg-elevated)] p-0.5 sm:inline-flex sm:w-auto"
                     >
                       <button
                         type="button"
                         role="radio"
                         aria-checked={submissionMode === "relayer"}
                         onClick={() => setSubmissionMode("relayer")}
-                        className={`h-7 cursor-pointer rounded-[6px] px-2.5 text-[12px] font-medium transition-colors ${
+                        className={`h-8 cursor-pointer rounded-[6px] px-2.5 text-[12px] font-medium transition-colors sm:h-7 ${
                           submissionMode === "relayer"
                             ? "bg-[var(--cta-bg)] text-[var(--cta-fg)]"
                             : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
                         }`}
                       >
-                        Private Relayer
+                        Gasless
                       </button>
                       <button
                         type="button"
                         role="radio"
                         aria-checked={submissionMode === "direct"}
                         onClick={() => setSubmissionMode("direct")}
-                        className={`h-7 cursor-pointer rounded-[6px] px-2.5 text-[12px] font-medium transition-colors ${
+                        className={`h-8 cursor-pointer rounded-[6px] px-2.5 text-[12px] font-medium transition-colors sm:h-7 ${
                           submissionMode === "direct"
                             ? "bg-[var(--cta-bg)] text-[var(--cta-fg)]"
                             : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
                         }`}
                       >
-                        Direct Wallet
+                        My Wallet
                       </button>
                     </div>
                   ) : null}
@@ -775,35 +769,25 @@ export function SendView() {
               <div className="flex flex-col justify-between gap-3 rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3 sm:flex-row sm:items-center">
                 <div>
                   <p className="text-[13px] font-medium text-[var(--fg)]">
-                    Max single-tx sendable (top 2 notes):{" "}
+                    Max per send:{" "}
                     <span className="font-mono">{formatTusd8(coinSelection.maxSingleTx)} tUSD8</span>
                   </p>
                   <p className="mt-0.5 text-[12px] text-[var(--fg-muted)]">
-                    Your total shielded balance is {formatTusd8(coinSelection.totalBalance)} tUSD8 across 3+ notes. Consolidate your 2 largest notes first.
+                    Combine your balance first to send larger amounts in one transaction.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => void executeMergeNotes()}
                   disabled={isSubmitting || (!mergeUsesRelayer && onWrongNetwork) || !poolConfigured}
-                  className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] bg-[var(--cta-bg)] px-4 text-[13px] font-medium text-[var(--cta-fg)] hover:opacity-90 disabled:opacity-50"
+                  className="inline-flex h-9 w-full shrink-0 cursor-pointer items-center justify-center rounded-[8px] bg-[var(--cta-bg)] px-4 text-[13px] font-medium text-[var(--cta-fg)] hover:opacity-90 disabled:opacity-50 sm:w-auto"
                 >
-                  {mergeUsesRelayer ? "Merge Notes (Gasless)" : "Merge Notes"}
+                  Combine Balance
                 </button>
               </div>
             ) : tab !== "shield" && coinSelection?.status === "insufficient_balance" && parsedAmount ? (
               <p className="text-[13px] text-[var(--accent)]">
-                Insufficient shielded balance ({formatTusd8(coinSelection.totalBalance)} tUSD8 available).
-              </p>
-            ) : tab !== "shield" && coinSelection?.status === "selected" ? (
-              <p className="text-[12px] text-[var(--fg-muted)]">
-                Using {coinSelection.selectedNotes.length} input note
-                {coinSelection.selectedNotes.length > 1 ? "s" : ""} (
-                {formatTusd8(coinSelection.totalInputAmount)} tUSD8
-                {coinSelection.changeAmount > 0n
-                  ? `, returning ${formatTusd8(coinSelection.changeAmount)} tUSD8 change`
-                  : ""}
-                ).
+                Insufficient private balance ({formatTusd8(coinSelection.totalBalance)} tUSD8 available).
               </p>
             ) : null}
 
@@ -822,7 +806,7 @@ export function SendView() {
             {txHash ? (
               <div className="rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3.5">
                 <p className="text-[14px] font-medium text-[var(--fg)]">
-                  Transaction confirmed on QDay Aevum.
+                  Transaction confirmed.
                 </p>
                 <a
                   href={explorerTxUrl(txHash)}
@@ -830,7 +814,7 @@ export function SendView() {
                   rel="noopener noreferrer"
                   className="mt-1 inline-flex items-center gap-1.5 font-mono text-[13px] text-[var(--fg)] underline decoration-[var(--border-strong)] underline-offset-4"
                 >
-                  <span>View on Aevum Explorer</span>
+                  <span>View on Explorer</span>
                   <HugeiconsIcon icon={Link01Icon} size={13} strokeWidth={1.7} color="currentColor" aria-hidden="true" />
                 </a>
               </div>
@@ -840,19 +824,15 @@ export function SendView() {
               type="button"
               onClick={() => void handleSubmit()}
               disabled={!canSubmit}
-              className="inline-flex h-11 cursor-pointer items-center justify-center rounded-[10px] bg-[var(--cta-bg)] px-6 text-[15px] font-medium text-[var(--cta-fg)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-[10px] bg-[var(--cta-bg)] px-6 text-[15px] font-medium text-[var(--cta-fg)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
               {isSubmitting
                 ? "Processing…"
                 : tab === "shield"
-                  ? "Shield tUSD8"
+                  ? "Deposit tUSD8"
                   : tab === "transfer"
-                    ? useRelayer
-                      ? "Send Private Transfer (Gasless)"
-                      : "Send Private Transfer"
-                    : useRelayer
-                      ? "Unshield Privately (Gasless)"
-                      : "Unshield to Wallet"}
+                    ? "Send Privately"
+                    : "Withdraw tUSD8"}
             </button>
           </div>
         </div>

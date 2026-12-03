@@ -19,15 +19,15 @@ const WALLET_SURFACES = [
     icon: Shield02Icon,
     actionLabel: "Open Dashboard",
     description:
-      "Derive your deterministic zc1… shielded address from a single EIP-191 signature, inspect shielded versus public tUSD8 balances, consolidate fragmented notes with 1-click Merge Notes, and export or restore AES-256-GCM JSON vault backups.",
+      "Derive your deterministic zc1… private address from a single EIP-191 signature, inspect private versus public tUSD8 balances, consolidate fragmented notes with 1-click Merge Notes, and export or restore AES-256-GCM JSON vault backups.",
   },
   {
     route: "/send",
-    title: "Shield, Private Transfer & Unshield",
+    title: "Deposit, Private Transfer & Withdrawal",
     icon: SentIcon,
     actionLabel: "Open Send Flow",
     description:
-      "Shield public tUSD8 after allowance approval, pay any zc1… address with optional Ed25519 Verified Sender attribution, or unshield to any 0x… address with explicit disclosure of tQDAY gas payer visibility.",
+      "Deposit public tUSD8 after allowance approval, pay any zc1… address with optional Ed25519 Verified Sender attribution, or withdraw to any 0x… address with explicit disclosure of tQDAY gas payer visibility.",
   },
   {
     route: "/receive",
@@ -63,15 +63,15 @@ export function FeaturesSection() {
   return (
     <section
       id="features"
-      className="border-t border-[var(--border)] py-24 sm:py-32"
+      className="border-t border-[var(--border)] py-16 sm:py-24 lg:py-32"
     >
-      <div className="mx-auto max-w-[1280px] px-6 sm:px-10">
-        <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16">
+      <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-10">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-16">
           <div className="lg:col-span-5">
-            <h2 className="text-[clamp(2rem,3.5vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.025em] text-[var(--fg)] text-balance">
+            <h2 className="text-[clamp(1.75rem,4vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.025em] text-[var(--fg)] text-balance">
               Five focused surfaces for private <span translate="no">tUSD8</span> custody.
             </h2>
-            <p className="mt-5 max-w-[44ch] text-[16px] leading-[1.6] text-[var(--fg-muted)] text-pretty">
+            <p className="mt-4 max-w-[44ch] text-[15px] leading-[1.6] text-[var(--fg-muted)] text-pretty sm:mt-5 sm:text-[16px]">
               Every workflow—key derivation, Web Worker proving, 384-byte note
               encryption, viewing-key auditing, and receipt verification—runs
               inside static client routes against{" "}
@@ -88,7 +88,7 @@ export function FeaturesSection() {
             {WALLET_SURFACES.map((surface) => (
               <div
                 key={surface.route}
-                className="grid grid-cols-1 gap-4 py-8 sm:grid-cols-12 sm:gap-6"
+                className="grid grid-cols-1 gap-3.5 py-6 sm:grid-cols-12 sm:gap-6 sm:py-8"
               >
                 <div className="flex flex-col items-start gap-3 sm:col-span-5">
                   <div className="flex items-start gap-3">

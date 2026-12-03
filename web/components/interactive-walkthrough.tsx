@@ -40,12 +40,12 @@ const FLOW_CONFIG: Record<ShieldedFlow, FlowConfig> = {
       { key: "Contract Call", value: "tUSD8.approve + ShieldedPool.transact" },
       { key: "Public Inflow", value: "+100.00 tUSD8", mono: true },
       { key: "Protocol Fee", value: "0.00 tUSD8 (Gas in tQDAY)", mono: true },
-      { key: "Recipient Address", value: "Shielded (97B Bech32m zc1…)", shielded: true },
+      { key: "Recipient Address", value: "Private (97B Bech32m zc1…)", shielded: true },
       { key: "Event Payload", value: "2 x 384-byte encryptedNotes" },
       { key: "Merkle Update", value: "Poseidon Depth 20 (512-Root Ring)" },
     ],
     recipientRows: [
-      { key: "Shielded Credit", value: "100.00 tUSD8 Note", mono: true },
+      { key: "Deposited Credit", value: "100.00 tUSD8 Note", mono: true },
       { key: "Owner Key", value: "Poseidon1(spendingKey) Matched" },
       { key: "Commitment Check", value: "Poseidon4(note) == onChainCommitment" },
       { key: "Leaf Index", value: "Synced via NewCommitment + eth_getLogs" },
@@ -58,19 +58,19 @@ const FLOW_CONFIG: Record<ShieldedFlow, FlowConfig> = {
       "3. Transact & Vault Sync",
     ],
     completeMessage:
-      "100.00 tUSD8 shielded into ShieldedPool with zero protocol fee and uniform 384-byte event ciphertexts.",
+      "100.00 tUSD8 deposited into ShieldedPool with zero protocol fee and uniform 384-byte event ciphertexts.",
   },
   transfer: {
     id: "transfer",
     label: "Private Transfer",
     summary:
-      "Send shielded tUSD8 to any zc1… address or stateless /pay link using a browser Groth16 proof, dual-wrapped 384-byte X25519 ciphertexts, and optional Ed25519 sender signature.",
+      "Send private tUSD8 to any zc1… address or stateless /pay link using a browser Groth16 proof, dual-wrapped 384-byte X25519 ciphertexts, and optional Ed25519 sender signature.",
     flowLabel: "zc1…alice -> zc1…bob",
     amountLabel: "50.00 tUSD8",
     publicRows: [
       { key: "Gas Payer", value: "Connected Wallet EOA (tQDAY Gas)" },
-      { key: "Shielded Recipient", value: "Hidden (X25519 Encrypted)", shielded: true },
-      { key: "Shielded Amount", value: "Hidden inside Poseidon4 C", shielded: true },
+      { key: "Private Recipient", value: "Hidden (X25519 Encrypted)", shielded: true },
+      { key: "Private Amount", value: "Hidden inside Poseidon4 C", shielded: true },
       { key: "Protocol Fee", value: "0.00 tUSD8", mono: true },
       { key: "Proof", value: "Groth16 BN254 (26,233 Constraints)" },
       { key: "Event Payload", value: "2 x 384-byte uniform ciphertexts" },
@@ -93,9 +93,9 @@ const FLOW_CONFIG: Record<ShieldedFlow, FlowConfig> = {
   },
   unshield: {
     id: "unshield",
-    label: "Withdraw",
+    label: "Withdrawal",
     summary:
-      "Withdraw shielded tUSD8 to any 0x… address via SafeERC20 without linking the withdrawal to prior shielded inputs. Unshields remain permanently open even when deposits are paused.",
+      "Withdraw deposited tUSD8 to any 0x… address via SafeERC20 without linking the withdrawal to prior deposit inputs. Withdrawals remain permanently open even when deposits are paused.",
     flowLabel: "ShieldedPool -> 0x…fresh",
     amountLabel: "50.00 tUSD8",
     publicRows: [
@@ -120,7 +120,7 @@ const FLOW_CONFIG: Record<ShieldedFlow, FlowConfig> = {
       "3. SafeERC20 Settlement & Sync",
     ],
     completeMessage:
-      "50.00 tUSD8 unshielded to public wallet with zero fee deduction and full UTXO unlinkability.",
+      "50.00 tUSD8 withdrawn to public wallet with zero fee deduction and full UTXO unlinkability.",
   },
 };
 
@@ -196,15 +196,15 @@ export function InteractiveWalkthrough() {
   return (
     <section
       id="walkthrough"
-      className="border-t border-[var(--border)] py-24 sm:py-32"
+      className="border-t border-[var(--border)] py-16 sm:py-24 lg:py-32"
     >
-      <div className="mx-auto max-w-[1280px] px-6 sm:px-10">
+      <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-10">
         <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-14">
-          <div className="lg:col-span-5">
-            <h2 className="text-[clamp(2rem,3.5vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.025em] text-[var(--fg)] text-balance">
+          <div className="min-w-0 lg:col-span-5">
+            <h2 className="text-[clamp(1.75rem,4vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.025em] text-[var(--fg)] text-balance">
               See what settles on-chain.
             </h2>
-            <p className="mt-4 max-w-[44ch] text-[16px] leading-[1.6] text-[var(--fg-muted)] text-pretty">
+            <p className="mt-4 max-w-[44ch] text-[15px] leading-[1.6] text-[var(--fg-muted)] text-pretty sm:text-[16px]">
               Compare what public observers see on{" "}
               <span translate="no">QDay Aevum</span> Explorer versus what the
               recipient browser decrypts and verifies locally using{" "}
@@ -220,8 +220,8 @@ export function InteractiveWalkthrough() {
 
             <div
               role="tablist"
-              aria-label="Shielded transaction flow"
-              className="mt-8 inline-flex w-full flex-wrap gap-1 rounded-[10px] border border-[var(--border)] bg-[var(--bg-subtle)] p-1 sm:w-auto"
+              aria-label="Private transaction flow"
+              className="mt-7 grid w-full grid-cols-3 gap-1 rounded-[10px] border border-[var(--border)] bg-[var(--bg-subtle)] p-1 sm:mt-8 sm:inline-flex sm:w-auto"
             >
               {(["shield", "transfer", "unshield"] as ShieldedFlow[]).map((id) => {
                 const selected = flow === id;
@@ -232,7 +232,7 @@ export function InteractiveWalkthrough() {
                     role="tab"
                     aria-selected={selected}
                     onClick={() => handleFlowChange(id)}
-                    className={`h-9 flex-1 cursor-pointer rounded-[6px] px-3 text-[13px] font-medium whitespace-nowrap transition-[transform,background-color,color,box-shadow] duration-150 ease-out active:scale-[0.96] sm:flex-initial ${
+                    className={`h-9 cursor-pointer rounded-[6px] px-2 text-[12px] font-medium whitespace-nowrap transition-[transform,background-color,color,box-shadow] duration-150 ease-out active:scale-[0.96] sm:px-3 sm:text-[13px] ${
                       selected
                         ? "bg-[var(--bg-elevated)] text-[var(--fg)] shadow-[0_1px_2px_rgba(0,0,0,0.08)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.12)]"
                         : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
@@ -248,12 +248,12 @@ export function InteractiveWalkthrough() {
               {activeFlow.summary}
             </p>
 
-            <div className="mt-6 flex flex-wrap items-center gap-3">
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <button
                 type="button"
                 onClick={handleSimulate}
                 disabled={isRunning}
-                className="inline-flex h-11 cursor-pointer items-center justify-center rounded-[10px] bg-[var(--cta-bg)] px-5 text-[14px] font-medium text-[var(--cta-fg)] transition-[transform,opacity] duration-150 ease-out hover:opacity-90 active:scale-[0.96] disabled:cursor-wait disabled:opacity-70"
+                className="inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-[10px] bg-[var(--cta-bg)] px-5 text-[14px] font-medium text-[var(--cta-fg)] transition-[transform,opacity] duration-150 ease-out hover:opacity-90 active:scale-[0.96] disabled:cursor-wait disabled:opacity-70 sm:w-auto"
               >
                 {isRunning
                   ? "Simulating…"
@@ -264,7 +264,7 @@ export function InteractiveWalkthrough() {
               {walletConnected ? (
                 <Link
                   href="/send"
-                  className="inline-flex h-11 items-center justify-center rounded-[10px] border border-[var(--border-strong)] px-5 text-[14px] font-medium text-[var(--fg)] transition-colors hover:bg-[var(--bg-subtle)]"
+                  className="inline-flex h-11 w-full items-center justify-center rounded-[10px] border border-[var(--border-strong)] px-5 text-[14px] font-medium text-[var(--fg)] transition-colors hover:bg-[var(--bg-subtle)] sm:w-auto"
                 >
                   Open in Wallet
                 </Link>
@@ -272,11 +272,11 @@ export function InteractiveWalkthrough() {
             </div>
           </div>
 
-          <div className="lg:col-span-7">
+          <div className="min-w-0 lg:col-span-7">
             <div className="overflow-hidden rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-elevated)]">
-              <div className="flex flex-col gap-3 border-b border-[var(--border)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-3">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--fg)]">
+              <div className="flex flex-col gap-3 border-b border-[var(--border)] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--fg)]">
                     <HugeiconsIcon
                       icon={Shield02Icon}
                       size={16}
@@ -285,10 +285,10 @@ export function InteractiveWalkthrough() {
                       aria-hidden="true"
                     />
                   </span>
-                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
                     <span
                       translate="no"
-                      className="text-[14px] font-medium text-[var(--fg)]"
+                      className="break-all text-[14px] font-medium text-[var(--fg)]"
                     >
                       {activeFlow.flowLabel}
                     </span>
@@ -304,13 +304,13 @@ export function InteractiveWalkthrough() {
                 <div
                   role="group"
                   aria-label="Ledger perspective"
-                  className="inline-flex self-start rounded-[8px] border border-[var(--border)] bg-[var(--bg-subtle)] p-0.5 sm:self-auto"
+                  className="grid w-full grid-cols-2 rounded-[8px] border border-[var(--border)] bg-[var(--bg-subtle)] p-0.5 sm:inline-flex sm:w-auto sm:shrink-0"
                 >
                   <button
                     type="button"
                     onClick={() => setPerspective("public")}
                     aria-pressed={perspective === "public"}
-                    className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] px-2.5 text-[12px] font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.96] ${
+                    className={`inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] px-2 text-[11px] font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.96] sm:px-2.5 sm:text-[12px] ${
                       perspective === "public"
                         ? "bg-[var(--bg-elevated)] text-[var(--fg)] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
                         : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
@@ -322,14 +322,15 @@ export function InteractiveWalkthrough() {
                       strokeWidth={1.6}
                       color="currentColor"
                       aria-hidden="true"
+                      className="shrink-0"
                     />
-                    Public Explorer View
+                    <span className="truncate">Public Explorer View</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setPerspective("recipient")}
                     aria-pressed={perspective === "recipient"}
-                    className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] px-2.5 text-[12px] font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.96] ${
+                    className={`inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] px-2 text-[11px] font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.96] sm:px-2.5 sm:text-[12px] ${
                       perspective === "recipient"
                         ? "bg-[var(--bg-elevated)] text-[var(--fg)] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
                         : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
@@ -341,13 +342,14 @@ export function InteractiveWalkthrough() {
                       strokeWidth={1.6}
                       color="currentColor"
                       aria-hidden="true"
+                      className="shrink-0"
                     />
-                    Recipient & Receipt View
+                    <span className="truncate">Recipient &amp; Receipt View</span>
                   </button>
                 </div>
               </div>
 
-              <dl className="divide-y divide-[var(--border)] px-5">
+              <dl className="divide-y divide-[var(--border)] px-4 sm:px-5">
                 {rows.map((row) => (
                   <div
                     key={row.key}
@@ -357,7 +359,7 @@ export function InteractiveWalkthrough() {
                       {row.key}
                     </dt>
                     <dd
-                      className={`text-[14px] sm:col-span-8 sm:text-right ${
+                      className={`min-w-0 break-words text-[13px] sm:col-span-8 sm:text-right sm:text-[14px] ${
                         row.mono ? "font-mono tabular-nums" : "font-medium"
                       } ${
                         "shielded" in row && row.shielded
@@ -371,7 +373,7 @@ export function InteractiveWalkthrough() {
                 ))}
               </dl>
 
-              <div className="border-t border-[var(--border)] bg-[var(--bg-subtle)]/60 px-5 py-4">
+              <div className="border-t border-[var(--border)] bg-[var(--bg-subtle)]/60 px-4 py-4 sm:px-5">
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   {activeFlow.stageLabels.map((stage, idx) => {
                     const stepIndex = (idx + 1) as SimStep;

@@ -141,7 +141,7 @@ describe("activity.ts — 1-row-per-transaction grouping", () => {
     expect(txs[1].txHash).toBe(TX_DEPOSIT);
     expect(txs[1].type).toBe("deposit");
     expect(txs[1].amount).toBe(1_000_000n);
-    expect(txs[1].headline).toBe("1.00 tUSD8 deposited to Shielded account");
+    expect(txs[1].headline).toBe("1.00 tUSD8 deposited");
     expect(txs[1].balanceImpact).toBe("in");
     expect(txs[1].noteStatus).toBe("spent");
     expect(txs[1].receiptNote?.leafIndex).toBe(0);
@@ -267,13 +267,13 @@ describe("activity.ts — 1-row-per-transaction grouping", () => {
 
     // Block 230: Merge
     expect(txs[0].type).toBe("consolidate");
-    expect(txs[0].headline).toBe("3.00 tUSD8 notes merged");
+    expect(txs[0].headline).toBe("3.00 tUSD8 combined");
 
     // Block 220: Full withdrawal (0 decrypted notes, detected via spent nullifier + Transact)
     expect(txs[1].txHash).toBe(TX_FULL_WITHDRAW);
     expect(txs[1].type).toBe("withdrawal");
     expect(txs[1].amount).toBe(750_000n);
-    expect(txs[1].headline).toBe("0.75 tUSD8 withdrawn to Public wallet");
+    expect(txs[1].headline).toBe("0.75 tUSD8 withdrawn");
     expect(txs[1].receiptNote).toBeUndefined();
 
     // Block 210: Partial withdrawal
@@ -281,7 +281,7 @@ describe("activity.ts — 1-row-per-transaction grouping", () => {
     expect(txs[2].type).toBe("withdrawal");
     expect(txs[2].amount).toBe(1_250_000n);
     expect(txs[2].changeAmount).toBe(750_000n);
-    expect(txs[2].headline).toBe("1.25 tUSD8 withdrawn to Public wallet");
+    expect(txs[2].headline).toBe("1.25 tUSD8 withdrawn");
 
     // Block 200: Received
     expect(txs[3].txHash).toBe(TX_RECEIVE);

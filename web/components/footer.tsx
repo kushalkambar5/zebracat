@@ -34,9 +34,9 @@ export function Footer() {
   );
 
   return (
-    <footer className="border-t border-[var(--border)] py-12">
-      <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-6 sm:flex-row sm:items-center sm:justify-between sm:px-10">
-        <div className="flex items-center gap-3">
+    <footer className="border-t border-[var(--border)] py-10 sm:py-12">
+      <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-10">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Link
             href="/"
             className="inline-flex items-center gap-2.5 text-[var(--fg)]"

@@ -77,7 +77,6 @@ export function ActivityView() {
     transactions,
     isUnlocking,
     isSyncing,
-    rejectedMalformed,
     poolConfigured,
     unlockWithWallet,
     syncNow,
@@ -140,21 +139,18 @@ export function ActivityView() {
   }
 
   return (
-    <AppShell
-      title="Shielded Activity Ledger"
-      description="Each on-chain shielded transaction is grouped into a single clear entry—combining deposits, private transfers, change notes, and withdrawals locally in your browser."
-    >
+    <AppShell title="Activity">
       {!mounted || !isConnected ? (
         <div>
           <p className="mb-3 text-[14px] text-[var(--fg-muted)]">
-            Connect your wallet to decrypt your shielded transaction history.
+            Connect your wallet to view your activity.
           </p>
           <ConnectWalletButton />
         </div>
       ) : !keys ? (
         <div>
           <p className="mb-3 text-[14px] text-[var(--fg-muted)]">
-            Unlock your shielded identity via one EIP-191 signature to scan and decrypt your transactions.
+            Unlock your private wallet to view your activity.
           </p>
           <button
             type="button"
@@ -162,16 +158,16 @@ export function ActivityView() {
             disabled={isUnlocking}
             className="inline-flex h-10 cursor-pointer items-center justify-center rounded-[8px] bg-[var(--cta-bg)] px-5 text-[14px] font-medium text-[var(--cta-fg)] hover:opacity-90 disabled:opacity-70"
           >
-            {isUnlocking ? "Waiting for MetaMask…" : "Unlock Shielded Identity"}
+            {isUnlocking ? "Confirm in wallet…" : "Unlock Wallet"}
           </button>
         </div>
       ) : (
         <div>
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
             <div
               role="tablist"
               aria-label="Filter activity"
-              className="inline-flex flex-wrap self-start rounded-[8px] border border-[var(--border)] bg-[var(--bg-subtle)] p-0.5"
+              className="flex w-full max-w-full overflow-x-auto rounded-[8px] border border-[var(--border)] bg-[var(--bg-subtle)] p-0.5 sm:inline-flex sm:w-auto"
             >
               {(
                 [
@@ -188,7 +184,7 @@ export function ActivityView() {
                   role="tab"
                   aria-selected={filter === item.id}
                   onClick={() => setFilter(item.id)}
-                  className={`h-8 cursor-pointer rounded-[6px] px-3 text-[12px] font-medium transition-colors ${
+                  className={`h-8 shrink-0 cursor-pointer rounded-[6px] px-3 text-[12px] font-medium whitespace-nowrap transition-colors ${
                     filter === item.id
                       ? "bg-[var(--bg-elevated)] text-[var(--fg)] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
                       : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
@@ -203,23 +199,16 @@ export function ActivityView() {
               type="button"
               onClick={() => void syncNow()}
               disabled={isSyncing || !poolConfigured}
-              className="inline-flex h-9 self-start cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--border-strong)] px-3.5 text-[13px] font-medium text-[var(--fg)] hover:bg-[var(--bg-subtle)] disabled:opacity-50 sm:self-auto"
+              className="inline-flex h-9 shrink-0 self-start cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--border-strong)] px-3.5 text-[13px] font-medium text-[var(--fg)] hover:bg-[var(--bg-subtle)] disabled:opacity-50 sm:self-auto"
             >
               <HugeiconsIcon icon={RefreshIcon} size={14} strokeWidth={1.7} color="currentColor" aria-hidden="true" />
-              <span>{isSyncing ? "Syncing…" : "Sync Logs"}</span>
+              <span>{isSyncing ? "Refreshing…" : "Refresh"}</span>
             </button>
           </div>
 
-          {rejectedMalformed > 0 ? (
-            <p className="mt-4 rounded-[8px] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-3 text-[13px] text-[var(--fg)]">
-              Rejected {rejectedMalformed} malformed event payload
-              {rejectedMalformed > 1 ? "s" : ""} where decrypted Poseidon4(note) did not match the on-chain commitment.
-            </p>
-          ) : null}
-
           {filteredTransactions.length === 0 ? (
             <p className="mt-8 text-[14px] text-[var(--fg-muted)]">
-              No shielded transactions match this filter yet.
+              No transactions match this filter yet.
             </p>
           ) : (
             <div className="mt-6 divide-y divide-[var(--border)] border-y border-[var(--border)]">
@@ -234,7 +223,7 @@ export function ActivityView() {
                     key={tx.txHash}
                     className="flex flex-col justify-between gap-4 py-5 md:flex-row md:items-center"
                   >
-                    <div className="flex items-start gap-3.5">
+                    <div className="flex min-w-0 items-start gap-3.5">
                       <div
                         className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border ${
                           tx.balanceImpact === "in"
@@ -251,7 +240,7 @@ export function ActivityView() {
                         />
                       </div>
 
-                      <div className="space-y-1.5">
+                      <div className="min-w-0 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-[15px] font-medium text-[var(--fg)]">
                             {tx.headline}
@@ -270,32 +259,25 @@ export function ActivityView() {
                               }`}
                             >
                               {tx.senderStatus === "verified" && tx.senderAddress
-                                ? `Verified Sender (${shortenShieldedAddress(tx.senderAddress, 10, 6)})`
+                                ? `Verified (${shortenShieldedAddress(tx.senderAddress, 10, 6)})`
                                 : tx.senderStatus === "tampered"
-                                  ? "Tampered Attribution"
-                                  : "Anonymous"}
+                                  ? "Unverified"
+                                  : "Private"}
                             </span>
                           ) : null}
                         </div>
 
                         <p className="text-[13px] text-[var(--fg-muted)]">
                           {tx.subtitle}
-                          {tx.changeAmount && tx.changeAmount > 0n
-                            ? ` · ${formatTusd8(tx.changeAmount)} tUSD8 change returned`
-                            : ""}
-                          {tx.noteStatus
-                            ? ` · ${tx.noteStatus === "spendable" ? "Spendable" : "Spent"}`
-                            : ""}
                         </p>
 
                         {tx.memo ? (
                           <p className="text-[13px] text-[var(--fg-muted)]">
-                            Memo: {tx.memo}
+                            Note: {tx.memo}
                           </p>
                         ) : null}
 
                         <p className="font-mono text-[12px] tabular-nums text-[var(--fg-subtle)]">
-                          {tx.blockNumber > 0n ? `Block ${tx.blockNumber.toString()} · ` : ""}
                           <a
                             href={explorerTxUrl(tx.txHash)}
                             target="_blank"
@@ -309,7 +291,7 @@ export function ActivityView() {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 md:flex-col md:items-end md:gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pl-12 md:flex-col md:items-end md:justify-start md:gap-2 md:pl-0">
                       <span
                         className={`font-mono text-[15px] font-medium tabular-nums ${
                           tx.balanceImpact === "in"
@@ -343,7 +325,7 @@ export function ActivityView() {
                             className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-[var(--border)] px-2.5 text-[12px] font-medium text-[var(--fg-muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg)]"
                           >
                             <HugeiconsIcon icon={Download01Icon} size={13} strokeWidth={1.75} color="currentColor" aria-hidden="true" />
-                            <span>Download JSON</span>
+                            <span>Download Receipt</span>
                           </button>
                         </div>
                       ) : (

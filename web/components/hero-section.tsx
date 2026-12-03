@@ -37,14 +37,14 @@ export function HeroSection() {
         <div className="absolute inset-y-0 left-0 w-full bg-gradient-to-r from-[var(--bg)]/80 via-[var(--bg)]/35 to-transparent sm:w-[68%]" />
       </div>
 
-      <div className="relative z-10 mx-auto w-full max-w-[1280px] px-6 pt-36 pb-14 sm:px-10 sm:pb-20">
+      <div className="relative z-10 mx-auto w-full max-w-[1280px] px-4 pt-28 pb-12 sm:px-6 sm:pt-36 sm:pb-20 lg:px-10">
         <div className="max-w-[640px]">
-          <h1 className="text-[clamp(2.75rem,6vw,4.75rem)] font-medium leading-[1.04] tracking-[-0.032em] text-[var(--fg)] text-balance">
+          <h1 className="text-[clamp(2.25rem,8vw,4.75rem)] font-medium leading-[1.05] tracking-[-0.032em] text-[var(--fg)] text-balance">
             Your private
             <br />
             payment partner.
           </h1>
-          <p className="mt-5 max-w-[540px] text-[17px] leading-[1.55] text-[var(--fg-muted)] text-pretty sm:text-[18px]">
+          <p className="mt-4 max-w-[540px] text-[16px] leading-[1.55] text-[var(--fg-muted)] text-pretty sm:mt-5 sm:text-[18px]">
             Zero-infrastructure private{" "}
             <span translate="no" className="font-medium text-[var(--fg)]">
               tUSD8
@@ -52,23 +52,25 @@ export function HeroSection() {
             payments on <span translate="no">QDay Aevum</span> with client-side{" "}
             <span translate="no">Groth16</span> proofs, deterministic{" "}
             <span translate="no">EIP-191</span> identity recovery, and{" "}
-            <span className="font-mono text-[16px] text-[var(--fg)]">0</span>{" "}
+            <span className="font-mono text-[15px] text-[var(--fg)] sm:text-[16px]">0</span>{" "}
             protocol fees.
           </p>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
+          <div className="mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center">
             {walletConnected ? (
               <Link
                 href="/app"
-                className="inline-flex h-11 items-center justify-center rounded-[10px] bg-[var(--cta-bg)] px-6 text-[15px] font-medium text-[var(--cta-fg)] transition-[transform,opacity] duration-150 ease-out hover:opacity-90 active:scale-[0.96]"
+                className="inline-flex h-11 w-full items-center justify-center rounded-[10px] bg-[var(--cta-bg)] px-6 text-[15px] font-medium text-[var(--cta-fg)] transition-[transform,opacity] duration-150 ease-out hover:opacity-90 active:scale-[0.96] sm:w-auto"
               >
                 Launch App
               </Link>
             ) : (
-              <ConnectWalletButton size="lg" align="left" menuPlacement="top" />
+              <div className="w-full sm:w-auto">
+                <ConnectWalletButton size="lg" align="left" menuPlacement="top" />
+              </div>
             )}
             <a
               href="#walkthrough"
-              className="inline-flex h-11 items-center justify-center rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg)]/80 px-6 text-[15px] font-medium text-[var(--fg)] backdrop-blur-sm transition-[transform,background-color,border-color] duration-150 ease-out hover:bg-[var(--bg-subtle)] active:scale-[0.96]"
+              className="inline-flex h-11 w-full items-center justify-center rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg)]/80 px-6 text-[15px] font-medium text-[var(--fg)] backdrop-blur-sm transition-[transform,background-color,border-color] duration-150 ease-out hover:bg-[var(--bg-subtle)] active:scale-[0.96] sm:w-auto"
             >
               Explore Private Flow
             </a>

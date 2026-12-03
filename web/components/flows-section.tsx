@@ -15,10 +15,10 @@ const SHIELDED_FLOWS = [
       "Pay any 97-byte Extended Bech32m zc1… address or stateless /pay link, or consolidate fragmented notes in one click. Every transfer runs a Web Worker Groth16 proof, emits uniform 384-byte X25519 + AES-256-GCM ciphertexts, and attaches optional Ed25519 Verified Sender attribution.",
   },
   {
-    title: "Withdraw",
+    title: "Withdrawal",
     icon: ArrowDownLeft01Icon,
     description:
-      "Exit shielded tUSD8 back to any public 0x… address via SafeERC20 transfer without linking input notes or shielded balances on-chain. Unshields remain permanently open even if deposits are paused.",
+      "Exit deposited tUSD8 back to any public 0x… address via SafeERC20 transfer without linking input notes or private balances on-chain. Withdrawals remain permanently open even if deposits are paused.",
   },
 ];
 
@@ -26,15 +26,15 @@ export function FlowsSection() {
   return (
     <section
       id="flows"
-      className="border-t border-[var(--border)] py-24 sm:py-32"
+      className="border-t border-[var(--border)] py-16 sm:py-24 lg:py-32"
     >
-      <div className="mx-auto max-w-[1280px] px-6 sm:px-10">
-        <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16">
+      <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-10">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-16">
           <div className="lg:col-span-5">
-            <h2 className="text-[clamp(2rem,3.5vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.025em] text-[var(--fg)] text-balance">
+            <h2 className="text-[clamp(1.75rem,4vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.025em] text-[var(--fg)] text-balance">
               Private <span translate="no">tUSD8</span> payments without backend servers.
             </h2>
-            <p className="mt-5 max-w-[44ch] text-[16px] leading-[1.6] text-[var(--fg-muted)] text-pretty">
+            <p className="mt-4 max-w-[44ch] text-[15px] leading-[1.6] text-[var(--fg-muted)] text-pretty sm:mt-5 sm:text-[16px]">
               Transparent stablecoin transfers expose payroll, vendor invoices,
               and treasury balances on-chain.{" "}
               <span translate="no">Zebracat</span> runs completely between your
@@ -47,7 +47,7 @@ export function FlowsSection() {
             {SHIELDED_FLOWS.map((item) => (
               <div
                 key={item.title}
-                className="grid grid-cols-1 gap-4 py-8 sm:grid-cols-12 sm:gap-6"
+                className="grid grid-cols-1 gap-3.5 py-6 sm:grid-cols-12 sm:gap-6 sm:py-8"
               >
                 <div className="flex items-start gap-3 sm:col-span-5">
                   <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--fg)]">

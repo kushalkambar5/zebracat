@@ -250,7 +250,7 @@ export function ConnectWalletButton({
             className={`z-50 rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-2 shadow-[0_10px_28px_rgba(0,0,0,0.14)] ${
               fullWidth
                 ? "mt-2 w-full"
-                : `absolute ${menuVerticalClass} ${menuHorizontalClass} w-72`
+                : `absolute ${menuVerticalClass} ${menuHorizontalClass} w-72 max-w-[calc(100vw-2rem)]`
             }`}
           >
             {selectableConnectors.length > 0 ? (
@@ -329,7 +329,7 @@ export function ConnectWalletButton({
           className={`z-50 rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-2 shadow-[0_10px_28px_rgba(0,0,0,0.14)] ${
             fullWidth
               ? "mt-2 w-full"
-              : `absolute ${menuVerticalClass} ${menuHorizontalClass} w-64`
+              : `absolute ${menuVerticalClass} ${menuHorizontalClass} w-64 max-w-[calc(100vw-2rem)]`
           }`}
         >
           <div className="border-b border-[var(--border)] px-2.5 pb-2.5 pt-1">
