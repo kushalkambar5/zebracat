@@ -12,7 +12,12 @@ import {
   useSwitchChain,
   type Connector,
 } from "wagmi";
-import { qdayAevum } from "@/lib/wagmi";
+import {
+  addQdayAevumNetwork,
+  isWalletConnectConfigured,
+  QDAY_AEVUM_ADD_CHAIN_PARAM,
+  qdayAevum,
+} from "@/lib/wagmi";
 
 interface ConnectWalletButtonProps {
   fullWidth?: boolean;
@@ -39,29 +44,15 @@ function shortenAddress(address: string): string {
   return `${address.slice(0, 6)}…${address.slice(-4)}`;
 }
 
-async function addQdayAevumNetwork() {
-  const eth = (
-    window as Window & {
-      ethereum?: {
-        request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
-      };
-    }
-  ).ethereum;
-
-  if (!eth) return;
-
-  await eth.request({
-    method: "wallet_addEthereumChain",
-    params: [
-      {
-        chainId: `0x${qdayAevum.id.toString(16)}`,
-        chainName: qdayAevum.name,
-        nativeCurrency: qdayAevum.nativeCurrency,
-        rpcUrls: qdayAevum.rpcUrls.default.http,
-        blockExplorerUrls: [qdayAevum.blockExplorers.default.url],
-      },
-    ],
-  });
+function getErrorCode(err: unknown): number | undefined {
+  if (typeof err !== "object" || err === null) return undefined;
+  if ("code" in err && typeof (err as { code?: unknown }).code === "number") {
+    return (err as { code: number }).code;
+  }
+  if ("cause" in err) {
+    return getErrorCode((err as { cause?: unknown }).cause);
+  }
+  return undefined;
 }
 
 export function ConnectWalletButton({
@@ -73,7 +64,12 @@ export function ConnectWalletButton({
   onAction,
 }: ConnectWalletButtonProps) {
   const mounted = useMounted();
-  const { address, isConnected, chainId: connectedChainId } = useConnection();
+  const {
+    address,
+    isConnected,
+    chainId: connectedChainId,
+    connector: activeConnector,
+  } = useConnection();
   const activeChainId = useChainId();
   const connectors = useConnectors();
   const {
@@ -92,6 +88,24 @@ export function ConnectWalletButton({
 
   const effectiveChainId = connectedChainId ?? activeChainId;
   const isWrongNetwork = isConnected && effectiveChainId !== qdayAevum.id;
+
+  const hasInjectedProvider =
+    mounted &&
+    typeof window !== "undefined" &&
+    "ethereum" in window &&
+    Boolean((window as Window & { ethereum?: unknown }).ethereum);
+
+  const hasDiscoveredInjected = connectors.some(
+    (connector) =>
+      connector.type === "injected" && connector.id !== "injected"
+  );
+
+  const selectableConnectors = connectors.filter((connector) => {
+    if (connector.id === "injected") {
+      return hasInjectedProvider && !hasDiscoveredInjected;
+    }
+    return true;
+  });
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -122,14 +136,21 @@ export function ConnectWalletButton({
   async function connectWith(connector: Connector) {
     setWalletError(null);
     resetConnect();
+    if (connector.id === "walletConnect") {
+      setMenuOpen(false);
+    }
     try {
       await connectAsync({ connector });
       setMenuOpen(false);
       onAction?.();
     } catch (err) {
-      const message =
-        err instanceof Error && /rejected/i.test(err.message)
-          ? "Connection request cancelled in your wallet."
+      const isCancelled =
+        err instanceof Error &&
+        /rejected|cancelled|canceled|closed/i.test(err.message);
+      const message = isCancelled
+        ? "Connection request cancelled in your wallet."
+        : connector.id === "walletConnect"
+          ? "Could not connect via WalletConnect. Approve the request in your mobile wallet and try again."
           : "Could not connect wallet. Unlock your browser wallet and try again.";
       setWalletError(message);
       setMenuOpen(true);
@@ -138,28 +159,21 @@ export function ConnectWalletButton({
 
   async function handleDisconnectedClick() {
     setWalletError(null);
-    const hasInjectedProvider =
-      typeof window !== "undefined" &&
-      "ethereum" in window &&
-      Boolean((window as Window & { ethereum?: unknown }).ethereum);
 
-    if (connectors.length > 1) {
+    if (selectableConnectors.length > 1) {
       setMenuOpen((prev) => !prev);
       return;
     }
 
-    if (connectors.length === 1 && hasInjectedProvider) {
-      await connectWith(connectors[0]);
-      return;
-    }
-
-    if (connectors.length === 1 && connectors[0].id !== "injected") {
-      await connectWith(connectors[0]);
+    if (selectableConnectors.length === 1) {
+      await connectWith(selectableConnectors[0]);
       return;
     }
 
     setWalletError(
-      "No EVM browser wallet detected. Install MetaMask or another EIP-1193 wallet to continue."
+      isWalletConnectConfigured
+        ? "No EVM wallet detected. Install a browser wallet or connect via WalletConnect."
+        : "No EVM browser wallet detected. Install MetaMask, open this site inside a wallet browser, or set NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID for mobile browsers."
     );
     setMenuOpen((prev) => !prev);
   }
@@ -167,15 +181,15 @@ export function ConnectWalletButton({
   async function handleSwitchToQday() {
     setWalletError(null);
     try {
-      await switchChainAsync({ chainId: qdayAevum.id });
+      await switchChainAsync({
+        chainId: qdayAevum.id,
+        addEthereumChainParameter: QDAY_AEVUM_ADD_CHAIN_PARAM,
+      });
     } catch (err) {
-      const code =
-        typeof err === "object" && err !== null && "code" in err
-          ? (err as { code?: number }).code
-          : undefined;
+      const code = getErrorCode(err);
       if (code === 4902) {
         try {
-          await addQdayAevumNetwork();
+          await addQdayAevumNetwork(activeConnector);
         } catch {
           setWalletError("Could not add QDay Aevum Testnet to your wallet.");
         }
@@ -239,20 +253,23 @@ export function ConnectWalletButton({
                 : `absolute ${menuVerticalClass} ${menuHorizontalClass} w-72`
             }`}
           >
-            {connectors.length > 1 ? (
+            {selectableConnectors.length > 0 ? (
               <div className="flex flex-col gap-1">
                 <p className="px-2.5 py-1.5 text-[12px] font-medium text-[var(--fg-muted)]">
                   Select a wallet
                 </p>
-                {connectors.map((connector) => (
+                {selectableConnectors.map((connector) => (
                   <button
                     key={connector.uid}
                     type="button"
                     role="menuitem"
                     onClick={() => connectWith(connector)}
-                    className="flex h-10 w-full cursor-pointer items-center justify-between rounded-[6px] px-2.5 text-left text-[14px] font-medium text-[var(--fg)] transition-colors duration-150 hover:bg-[var(--bg-subtle)]"
+                    className="flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-[6px] px-2.5 text-left text-[14px] font-medium text-[var(--fg)] transition-colors duration-150 hover:bg-[var(--bg-subtle)]"
                   >
                     <span className="truncate">{connector.name}</span>
+                    <span className="shrink-0 text-[11px] font-normal text-[var(--fg-muted)]">
+                      {connector.id === "walletConnect" ? "Mobile & QR" : "Browser"}
+                    </span>
                   </button>
                 ))}
               </div>

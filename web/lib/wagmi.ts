@@ -8,6 +8,7 @@ import {
 } from "viem";
 import { createConfig, http as wagmiHttp } from "wagmi";
 import { injected } from "wagmi/connectors/injected";
+import { walletConnect } from "wagmi/connectors/walletConnect";
 
 export const qdayAevum = defineChain({
   id: 44005,
@@ -177,9 +178,86 @@ export function createAevumPublicClient(rpcUrl = "https://rpc-test.qday.info") {
   });
 }
 
+export const WALLETCONNECT_PROJECT_ID = (
+  process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID || ""
+).trim();
+
+export const isWalletConnectConfigured = WALLETCONNECT_PROJECT_ID.length > 0;
+
+export const QDAY_AEVUM_ADD_CHAIN_PARAM = {
+  chainName: qdayAevum.name,
+  nativeCurrency: qdayAevum.nativeCurrency,
+  rpcUrls: [...qdayAevum.rpcUrls.default.http],
+  blockExplorerUrls: [qdayAevum.blockExplorers.default.url],
+};
+
+export async function addQdayAevumNetwork(connector?: {
+  getProvider?: () => Promise<unknown>;
+}) {
+  type Eip1193Provider = {
+    request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
+  };
+
+  let provider: Eip1193Provider | undefined;
+
+  if (connector?.getProvider) {
+    const resolved = await connector.getProvider();
+    if (
+      resolved &&
+      typeof resolved === "object" &&
+      "request" in resolved &&
+      typeof (resolved as Eip1193Provider).request === "function"
+    ) {
+      provider = resolved as Eip1193Provider;
+    }
+  }
+
+  if (!provider && typeof window !== "undefined") {
+    provider = (window as Window & { ethereum?: Eip1193Provider }).ethereum;
+  }
+
+  if (!provider) {
+    throw new Error("No wallet provider available to add QDay Aevum Testnet.");
+  }
+
+  await provider.request({
+    method: "wallet_addEthereumChain",
+    params: [
+      {
+        chainId: `0x${qdayAevum.id.toString(16)}`,
+        chainName: qdayAevum.name,
+        nativeCurrency: qdayAevum.nativeCurrency,
+        rpcUrls: qdayAevum.rpcUrls.default.http,
+        blockExplorerUrls: [qdayAevum.blockExplorers.default.url],
+      },
+    ],
+  });
+}
+
+const wagmiConnectors = [
+  injected(),
+  ...(isWalletConnectConfigured
+    ? [
+        walletConnect({
+          projectId: WALLETCONNECT_PROJECT_ID,
+          showQrModal: true,
+          metadata: {
+            name: "Zebracat",
+            description: "Private shielded tUSD8 payments on QDay Aevum",
+            url:
+              typeof window !== "undefined"
+                ? window.location.origin
+                : "https://zebracat.app",
+            icons: [],
+          },
+        }),
+      ]
+    : []),
+];
+
 export const wagmiConfig = createConfig({
   chains: [qdayAevum],
-  connectors: [injected()],
+  connectors: wagmiConnectors,
   transports: {
     [qdayAevum.id]: wagmiHttp("https://rpc-test.qday.info"),
   },

@@ -4,7 +4,11 @@ import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useChainId, useConnection, useSwitchChain } from "wagmi";
 import { Footer } from "@/components/footer";
 import { Navbar } from "@/components/navbar";
-import { qdayAevum } from "@/lib/wagmi";
+import {
+  addQdayAevumNetwork,
+  QDAY_AEVUM_ADD_CHAIN_PARAM,
+  qdayAevum,
+} from "@/lib/wagmi";
 
 function subscribeMounted() {
   return () => {};
@@ -18,28 +22,15 @@ export function useMounted() {
   );
 }
 
-async function addQdayAevumNetwork() {
-  const eth = (
-    window as Window & {
-      ethereum?: {
-        request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
-      };
-    }
-  ).ethereum;
-  if (!eth) return;
-
-  await eth.request({
-    method: "wallet_addEthereumChain",
-    params: [
-      {
-        chainId: `0x${qdayAevum.id.toString(16)}`,
-        chainName: qdayAevum.name,
-        nativeCurrency: qdayAevum.nativeCurrency,
-        rpcUrls: qdayAevum.rpcUrls.default.http,
-        blockExplorerUrls: [qdayAevum.blockExplorers.default.url],
-      },
-    ],
-  });
+function getErrorCode(err: unknown): number | undefined {
+  if (typeof err !== "object" || err === null) return undefined;
+  if ("code" in err && typeof (err as { code?: unknown }).code === "number") {
+    return (err as { code: number }).code;
+  }
+  if ("cause" in err) {
+    return getErrorCode((err as { cause?: unknown }).cause);
+  }
+  return undefined;
 }
 
 export function AppShell({
@@ -52,7 +43,11 @@ export function AppShell({
   children: ReactNode;
 }) {
   const mounted = useMounted();
-  const { isConnected, chainId: connectedChainId } = useConnection();
+  const {
+    isConnected,
+    chainId: connectedChainId,
+    connector: activeConnector,
+  } = useConnection();
   const activeChainId = useChainId();
   const { mutateAsync: switchChainAsync, isPending: isSwitching } = useSwitchChain();
   const [switchError, setSwitchError] = useState<string | null>(null);
@@ -63,15 +58,15 @@ export function AppShell({
   async function handleSwitchNetwork() {
     setSwitchError(null);
     try {
-      await switchChainAsync({ chainId: qdayAevum.id });
+      await switchChainAsync({
+        chainId: qdayAevum.id,
+        addEthereumChainParameter: QDAY_AEVUM_ADD_CHAIN_PARAM,
+      });
     } catch (err) {
-      const code =
-        typeof err === "object" && err !== null && "code" in err
-          ? (err as { code?: number }).code
-          : undefined;
+      const code = getErrorCode(err);
       if (code === 4902) {
         try {
-          await addQdayAevumNetwork();
+          await addQdayAevumNetwork(activeConnector);
         } catch {
           setSwitchError("Could not add QDay Aevum Testnet (44005) to your wallet.");
         }
