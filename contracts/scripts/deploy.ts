@@ -80,12 +80,6 @@ async function main() {
       },
     }
   );
-  const poolLogs = await publicClient.getLogs({
-    address: pool.address,
-    fromBlock: "earliest",
-    toBlock: "latest",
-  });
-  void poolLogs;
 
   const latestBlock = await publicClient.getBlockNumber();
   const lastRoot = await pool.read.getLastRoot();

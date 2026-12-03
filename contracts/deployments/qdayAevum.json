@@ -1,0 +1,10 @@
+{
+  "chainId": 44005,
+  "tUSD8": "0x456569838f1d43009A91ebA4263147Afd7233483",
+  "poseidonT3": "0xc9c216779C17A33E1A6a52F8DF7F66Dd1Af9Bd32",
+  "groth16Verifier": "0xcfe070e51ecc36b2dcf4fd17444419d0922d04b9",
+  "shieldedPool": "0xe1fc5cd577568243f7f11bc4981468e260ae48d3",
+  "deployBlock": "4734682",
+  "deployer": "0x5d760b94da2d248cc5e4688f7fbf04840c885fdb",
+  "deployedAt": "2026-12-03T02:23:25.941Z"
+}
