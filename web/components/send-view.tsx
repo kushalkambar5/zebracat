@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link01Icon } from "@hugeicons/core-free-icons";
 import { isAddress, type Address, type Hex } from "viem";
@@ -13,6 +13,7 @@ import {
   explorerTxUrl,
   formatTusd8,
   parseTusd8,
+  shortenHex,
   utf8ByteLength,
 } from "@/lib/format";
 import {
@@ -22,6 +23,11 @@ import {
   isValidShieldedAddress,
 } from "@/lib/keys";
 import { buildMergeNotesPlan, selectNotesForSpend } from "@/lib/notes";
+import {
+  fetchRelayerStatus,
+  submitViaRelayer,
+  type RelayerStatus,
+} from "@/lib/relayer";
 import {
   createAevumPublicClient,
   ERC20_ABI,
@@ -34,6 +40,7 @@ import {
 import { generateTransactProof, prepareTransactPayload } from "@/lib/zk";
 
 type SendTab = "shield" | "transfer" | "unshield";
+type SubmissionMode = "relayer" | "direct";
 
 export function SendView() {
   const mounted = useMounted();
@@ -62,6 +69,26 @@ export function SendView() {
   const [txError, setTxError] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<Hex | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [relayerStatus, setRelayerStatus] = useState<RelayerStatus | null>(null);
+  const [submissionMode, setSubmissionMode] = useState<SubmissionMode>("relayer");
+
+  useEffect(() => {
+    let active = true;
+    void fetchRelayerStatus().then((status) => {
+      if (active) setRelayerStatus(status);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const relayerAvailable = Boolean(
+    relayerStatus?.enabled && relayerStatus.relayerAddress
+  );
+  const useRelayer =
+    tab !== "shield" && relayerAvailable && submissionMode === "relayer";
+  const mergeUsesRelayer = relayerAvailable && submissionMode === "relayer";
 
   const { data: walletTusd8, refetch: refetchWalletTusd8 } = useReadContract({
     address: TUSD8_ADDRESS,
@@ -127,6 +154,10 @@ export function SendView() {
 
     try {
       const plan = buildMergeNotesPlan(coinSelection.mergeCandidates, keys.shieldedAddress);
+      const submitterAddr =
+        mergeUsesRelayer && relayerStatus?.relayerAddress
+          ? relayerStatus.relayerAddress
+          : address;
       setStageText("Consolidating top 2 shielded notes (pre-check)…");
       const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
       const prepared = await prepareTransactPayload({
@@ -135,7 +166,7 @@ export function SendView() {
         assetId: TUSD8_ASSET_ID,
         tree,
         keys,
-        submitter: address,
+        submitter: submitterAddr,
         publicInflow: 0n,
         publicOutflow: 0n,
         deadline,
@@ -152,14 +183,25 @@ export function SendView() {
       setStageText("Generating Groth16 proof in Web Worker…");
       const { proof } = await generateTransactProof(prepared);
 
-      setStageText("Confirm Merge Notes transaction in MetaMask…");
-      const hash = await writeContractAsync({
-        address: SHIELDED_POOL_ADDRESS,
-        abi: SHIELDED_POOL_ABI,
-        functionName: "transact",
-        args: [proof, prepared.extData, prepared.encryptedNotes],
-        chainId: qdayAevum.id,
-      });
+      let hash: Hex;
+      if (mergeUsesRelayer) {
+        setStageText("Submitting Merge Notes via Private Relayer (gasless)…");
+        const relayed = await submitViaRelayer(
+          proof,
+          prepared.extData,
+          prepared.encryptedNotes
+        );
+        hash = relayed.txHash;
+      } else {
+        setStageText("Confirm Merge Notes transaction in MetaMask…");
+        hash = await writeContractAsync({
+          address: SHIELDED_POOL_ADDRESS,
+          abi: SHIELDED_POOL_ABI,
+          functionName: "transact",
+          args: [proof, prepared.extData, prepared.encryptedNotes],
+          chainId: qdayAevum.id,
+        });
+      }
 
       setStageText("Waiting for confirmation on QDay Aevum…");
       const publicClient = createAevumPublicClient();
@@ -274,6 +316,11 @@ export function SendView() {
           throw new Error("Select or merge spendable notes before sending.");
         }
 
+        const submitterAddr =
+          useRelayer && relayerStatus?.relayerAddress
+            ? relayerStatus.relayerAddress
+            : address;
+
         setStageText("Encrypting note & running sender pre-submission check…");
         const prepared = await prepareTransactPayload({
           chainId: BigInt(qdayAevum.id),
@@ -281,7 +328,7 @@ export function SendView() {
           assetId: TUSD8_ASSET_ID,
           tree,
           keys,
-          submitter: address,
+          submitter: submitterAddr,
           publicInflow: 0n,
           publicOutflow: 0n,
           deadline,
@@ -308,14 +355,25 @@ export function SendView() {
         setStageText("Generating Groth16 proof in Web Worker…");
         const { proof } = await generateTransactProof(prepared);
 
-        setStageText("Confirm Private Transfer in MetaMask…");
-        const hash = await writeContractAsync({
-          address: SHIELDED_POOL_ADDRESS,
-          abi: SHIELDED_POOL_ABI,
-          functionName: "transact",
-          args: [proof, prepared.extData, prepared.encryptedNotes],
-          chainId: qdayAevum.id,
-        });
+        let hash: Hex;
+        if (useRelayer) {
+          setStageText("Submitting Private Transfer via Relayer (gasless)…");
+          const relayed = await submitViaRelayer(
+            proof,
+            prepared.extData,
+            prepared.encryptedNotes
+          );
+          hash = relayed.txHash;
+        } else {
+          setStageText("Confirm Private Transfer in MetaMask…");
+          hash = await writeContractAsync({
+            address: SHIELDED_POOL_ADDRESS,
+            abi: SHIELDED_POOL_ABI,
+            functionName: "transact",
+            args: [proof, prepared.extData, prepared.encryptedNotes],
+            chainId: qdayAevum.id,
+          });
+        }
 
         setStageText("Waiting for confirmation on QDay Aevum…");
         const receipt = await publicClient.waitForTransactionReceipt({ hash });
@@ -332,6 +390,11 @@ export function SendView() {
           throw new Error("Select or merge spendable notes before unshielding.");
         }
 
+        const submitterAddr =
+          useRelayer && relayerStatus?.relayerAddress
+            ? relayerStatus.relayerAddress
+            : address;
+
         setStageText("Preparing Unshield proof & self-verification…");
         const prepared = await prepareTransactPayload({
           chainId: BigInt(qdayAevum.id),
@@ -339,7 +402,7 @@ export function SendView() {
           assetId: TUSD8_ASSET_ID,
           tree,
           keys,
-          submitter: address,
+          submitter: submitterAddr,
           recipient: trimmedUnshieldAddr as Address,
           publicInflow: 0n,
           publicOutflow: parsedAmount,
@@ -360,14 +423,25 @@ export function SendView() {
         setStageText("Generating Groth16 proof in Web Worker…");
         const { proof } = await generateTransactProof(prepared);
 
-        setStageText("Confirm Unshield transaction in MetaMask…");
-        const hash = await writeContractAsync({
-          address: SHIELDED_POOL_ADDRESS,
-          abi: SHIELDED_POOL_ABI,
-          functionName: "transact",
-          args: [proof, prepared.extData, prepared.encryptedNotes],
-          chainId: qdayAevum.id,
-        });
+        let hash: Hex;
+        if (useRelayer) {
+          setStageText("Submitting Unshield via Relayer (gasless)…");
+          const relayed = await submitViaRelayer(
+            proof,
+            prepared.extData,
+            prepared.encryptedNotes
+          );
+          hash = relayed.txHash;
+        } else {
+          setStageText("Confirm Unshield transaction in MetaMask…");
+          hash = await writeContractAsync({
+            address: SHIELDED_POOL_ADDRESS,
+            abi: SHIELDED_POOL_ABI,
+            functionName: "transact",
+            args: [proof, prepared.extData, prepared.encryptedNotes],
+            chainId: qdayAevum.id,
+          });
+        }
 
         setStageText("Waiting for confirmation on QDay Aevum…");
         const receipt = await publicClient.waitForTransactionReceipt({ hash });
@@ -396,11 +470,12 @@ export function SendView() {
     }
   }
 
+  const requiresAevumNetwork = tab === "shield" || !useRelayer;
   const canSubmit =
     Boolean(keys) &&
     Boolean(address) &&
     poolConfigured &&
-    !onWrongNetwork &&
+    (!requiresAevumNetwork || !onWrongNetwork) &&
     !isSubmitting &&
     Boolean(parsedAmount) &&
     (tab === "shield"
@@ -412,7 +487,7 @@ export function SendView() {
   return (
     <AppShell
       title="Shield, Send & Unshield"
-      description="All shielded operations run client-side Groth16 proofs in a Web Worker and settle directly via MetaMask with 0.00 tUSD8 Zebracat protocol fees."
+      description="All shielded operations run client-side Groth16 proofs in a Web Worker with 0.00 tUSD8 protocol fees, and Private Transfers / Unshields can submit gaslessly via the built-in Relayer to keep your EOA hidden."
     >
       {/* Top hairline summary */}
       <div className="grid grid-cols-1 divide-y divide-[var(--border)] border-y border-[var(--border)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
@@ -643,6 +718,59 @@ export function SendView() {
               </label>
             ) : null}
 
+            {tab !== "shield" ? (
+              <div className="rounded-[8px] border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3">
+                <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center">
+                  <div>
+                    <p className="text-[13px] font-medium text-[var(--fg)]">
+                      Transaction Submission
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-[var(--fg-muted)]">
+                      {useRelayer && relayerStatus?.relayerAddress
+                        ? `Relayer (${shortenHex(relayerStatus.relayerAddress, 6, 4)}) pays tQDAY gas — your EOA is hidden on-chain.`
+                        : !relayerAvailable
+                          ? "Built-in relayer is not active on this deployment — using Direct Wallet fallback."
+                          : "Direct Wallet mode: your MetaMask EOA pays tQDAY gas and appears as submitter on-chain."}
+                    </p>
+                  </div>
+                  {relayerAvailable ? (
+                    <div
+                      role="radiogroup"
+                      aria-label="Submission mode"
+                      className="inline-flex shrink-0 gap-1 rounded-[8px] border border-[var(--border)] bg-[var(--bg-elevated)] p-0.5"
+                    >
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={submissionMode === "relayer"}
+                        onClick={() => setSubmissionMode("relayer")}
+                        className={`h-7 cursor-pointer rounded-[6px] px-2.5 text-[12px] font-medium transition-colors ${
+                          submissionMode === "relayer"
+                            ? "bg-[var(--cta-bg)] text-[var(--cta-fg)]"
+                            : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                        }`}
+                      >
+                        Private Relayer
+                      </button>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={submissionMode === "direct"}
+                        onClick={() => setSubmissionMode("direct")}
+                        className={`h-7 cursor-pointer rounded-[6px] px-2.5 text-[12px] font-medium transition-colors ${
+                          submissionMode === "direct"
+                            ? "bg-[var(--cta-bg)] text-[var(--cta-fg)]"
+                            : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                        }`}
+                      >
+                        Direct Wallet
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+
             {tab !== "shield" && coinSelection?.status === "needs_merge" ? (
               <div className="flex flex-col justify-between gap-3 rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3 sm:flex-row sm:items-center">
                 <div>
@@ -657,10 +785,10 @@ export function SendView() {
                 <button
                   type="button"
                   onClick={() => void executeMergeNotes()}
-                  disabled={isSubmitting || onWrongNetwork || !poolConfigured}
+                  disabled={isSubmitting || (!mergeUsesRelayer && onWrongNetwork) || !poolConfigured}
                   className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] bg-[var(--cta-bg)] px-4 text-[13px] font-medium text-[var(--cta-fg)] hover:opacity-90 disabled:opacity-50"
                 >
-                  Merge Notes
+                  {mergeUsesRelayer ? "Merge Notes (Gasless)" : "Merge Notes"}
                 </button>
               </div>
             ) : tab !== "shield" && coinSelection?.status === "insufficient_balance" && parsedAmount ? (
@@ -719,8 +847,12 @@ export function SendView() {
                 : tab === "shield"
                   ? "Shield tUSD8"
                   : tab === "transfer"
-                    ? "Send Private Transfer"
-                    : "Unshield to Wallet"}
+                    ? useRelayer
+                      ? "Send Private Transfer (Gasless)"
+                      : "Send Private Transfer"
+                    : useRelayer
+                      ? "Unshield Privately (Gasless)"
+                      : "Unshield to Wallet"}
             </button>
           </div>
         </div>

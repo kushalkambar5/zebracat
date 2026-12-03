@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -15,6 +15,7 @@ import {
   explorerTxUrl,
   formatTusd8,
   parseTusd8,
+  shortenHex,
   shortenShieldedAddress,
   utf8ByteLength,
 } from "@/lib/format";
@@ -26,6 +27,11 @@ import {
 } from "@/lib/keys";
 import { selectNotesForSpend } from "@/lib/notes";
 import {
+  fetchRelayerStatus,
+  submitViaRelayer,
+  type RelayerStatus,
+} from "@/lib/relayer";
+import {
   createAevumPublicClient,
   qdayAevum,
   SHIELDED_POOL_ABI,
@@ -33,6 +39,8 @@ import {
   TUSD8_ASSET_ID,
 } from "@/lib/wagmi";
 import { generateTransactProof, prepareTransactPayload } from "@/lib/zk";
+
+type SubmissionMode = "relayer" | "direct";
 
 export function PayView() {
   const searchParams = useSearchParams();
@@ -62,6 +70,24 @@ export function PayView() {
   const [txError, setTxError] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<Hex | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [relayerStatus, setRelayerStatus] = useState<RelayerStatus | null>(null);
+  const [submissionMode, setSubmissionMode] = useState<SubmissionMode>("relayer");
+
+  useEffect(() => {
+    let active = true;
+    void fetchRelayerStatus().then((status) => {
+      if (active) setRelayerStatus(status);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const relayerAvailable = Boolean(
+    relayerStatus?.enabled && relayerStatus.relayerAddress
+  );
+  const useRelayer = relayerAvailable && submissionMode === "relayer";
 
   const recipientValid = isValidShieldedAddress(initialShielded);
   const recipientFingerprint = useMemo(() => {
@@ -103,6 +129,10 @@ export function PayView() {
     setTxHash(null);
 
     try {
+      const submitterAddr =
+        useRelayer && relayerStatus?.relayerAddress
+          ? relayerStatus.relayerAddress
+          : address;
       setStageText("Encrypting note & running sender pre-submission check…");
       const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
       const prepared = await prepareTransactPayload({
@@ -111,7 +141,7 @@ export function PayView() {
         assetId: TUSD8_ASSET_ID,
         tree,
         keys,
-        submitter: address,
+        submitter: submitterAddr,
         publicInflow: 0n,
         publicOutflow: 0n,
         deadline,
@@ -138,14 +168,25 @@ export function PayView() {
       setStageText("Generating Groth16 proof in Web Worker…");
       const { proof } = await generateTransactProof(prepared);
 
-      setStageText("Confirm ShieldedPool.transact() in MetaMask…");
-      const hash = await writeContractAsync({
-        address: SHIELDED_POOL_ADDRESS,
-        abi: SHIELDED_POOL_ABI,
-        functionName: "transact",
-        args: [proof, prepared.extData, prepared.encryptedNotes],
-        chainId: qdayAevum.id,
-      });
+      let hash: Hex;
+      if (useRelayer) {
+        setStageText("Submitting Private Payment via Relayer (gasless)…");
+        const relayed = await submitViaRelayer(
+          proof,
+          prepared.extData,
+          prepared.encryptedNotes
+        );
+        hash = relayed.txHash;
+      } else {
+        setStageText("Confirm ShieldedPool.transact() in MetaMask…");
+        hash = await writeContractAsync({
+          address: SHIELDED_POOL_ADDRESS,
+          abi: SHIELDED_POOL_ABI,
+          functionName: "transact",
+          args: [proof, prepared.extData, prepared.encryptedNotes],
+          chainId: qdayAevum.id,
+        });
+      }
 
       setStageText("Waiting for QDay Aevum confirmation…");
       const publicClient = createAevumPublicClient();
@@ -216,7 +257,9 @@ export function PayView() {
                 Zebracat Protocol Fee
               </dt>
               <dd className="font-mono text-[13px] text-[var(--fg)] sm:col-span-8">
-                0.00 tUSD8 (gas paid in tQDAY)
+                {useRelayer
+                  ? "0.00 tUSD8 (gas covered by relayer)"
+                  : "0.00 tUSD8 (gas paid in tQDAY)"}
               </dd>
             </div>
           </dl>
@@ -303,6 +346,57 @@ export function PayView() {
                 </span>
               </label>
 
+              <div className="rounded-[8px] border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3">
+                <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center">
+                  <div>
+                    <p className="text-[13px] font-medium text-[var(--fg)]">
+                      Transaction Submission
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-[var(--fg-muted)]">
+                      {useRelayer && relayerStatus?.relayerAddress
+                        ? `Relayer (${shortenHex(relayerStatus.relayerAddress, 6, 4)}) pays tQDAY gas — your EOA is hidden on-chain.`
+                        : !relayerAvailable
+                          ? "Built-in relayer is not active on this deployment — using Direct Wallet fallback."
+                          : "Direct Wallet mode: your MetaMask EOA pays tQDAY gas and appears as submitter on-chain."}
+                    </p>
+                  </div>
+                  {relayerAvailable ? (
+                    <div
+                      role="radiogroup"
+                      aria-label="Submission mode"
+                      className="inline-flex shrink-0 gap-1 rounded-[8px] border border-[var(--border)] bg-[var(--bg-elevated)] p-0.5"
+                    >
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={submissionMode === "relayer"}
+                        onClick={() => setSubmissionMode("relayer")}
+                        className={`h-7 cursor-pointer rounded-[6px] px-2.5 text-[12px] font-medium transition-colors ${
+                          submissionMode === "relayer"
+                            ? "bg-[var(--cta-bg)] text-[var(--cta-fg)]"
+                            : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                        }`}
+                      >
+                        Private Relayer
+                      </button>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={submissionMode === "direct"}
+                        onClick={() => setSubmissionMode("direct")}
+                        className={`h-7 cursor-pointer rounded-[6px] px-2.5 text-[12px] font-medium transition-colors ${
+                          submissionMode === "direct"
+                            ? "bg-[var(--cta-bg)] text-[var(--cta-fg)]"
+                            : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                        }`}
+                      >
+                        Direct Wallet
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+
               {coinSelection?.status === "needs_merge" ? (
                 <div className="rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3 text-[13px] text-[var(--fg)]">
                   Max single-tx sendable (top 2 notes):{" "}
@@ -354,7 +448,7 @@ export function PayView() {
                 onClick={() => void handlePayPrivately()}
                 disabled={
                   isSubmitting ||
-                  onWrongNetwork ||
+                  (!useRelayer && onWrongNetwork) ||
                   !poolConfigured ||
                   !parsedAmount ||
                   !memoValid ||
@@ -362,7 +456,11 @@ export function PayView() {
                 }
                 className="inline-flex h-11 cursor-pointer items-center justify-center rounded-[10px] bg-[var(--cta-bg)] px-6 text-[15px] font-medium text-[var(--cta-fg)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {isSubmitting ? "Processing Private Payment…" : "Pay Privately"}
+                {isSubmitting
+                  ? "Processing Private Payment…"
+                  : useRelayer
+                    ? "Pay Privately (Gasless)"
+                    : "Pay Privately"}
               </button>
             </div>
           )}

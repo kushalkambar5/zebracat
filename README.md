@@ -172,6 +172,18 @@ cd web
 npm run e2e:aevum
 ```
 
+#### Optional Built-In Gasless Relayer (`/api/relay`)
+
+To hide the user's gas-paying EOA on Private Transfers, Unshields, Note Merges, and `/pay` links (hosted right inside Next.js on Vercel Free with zero contract changes), set a dedicated server-only EOA funded with testnet `tQDAY` in `web/.env.local` (or Vercel Environment Variables):
+
+```bash
+RELAYER_PRIVATE_KEY=0x...          # Server-only — NEVER prefix with NEXT_PUBLIC_
+RELAYER_RPC_URL=                   # Optional (defaults to https://rpc-test.qday.info)
+RELAYER_MAX_REQUESTS_PER_MIN=10    # Optional per-IP rate limit
+```
+
+When configured, **Private Relayer (Gasless)** is enabled automatically on `/send` and `/pay`, while **Direct Wallet** mode remains available as a censorship-resistant fallback.
+
 ---
 
 ## Application Routes
@@ -213,7 +225,7 @@ npm run e2e:aevum
 > [!WARNING]
 > Understand the trust boundaries of a zero-relayer testnet architecture before transacting:
 
-1. **EOA Gas-Payer Visibility (`msg.sender`):** Without a centralized Relayer, the connected wallet pays `tQDAY` gas on `ShieldedPool.transact(...)`. Shielded amounts, UTXO links, recipient `zc1…`, memo, and sender `zc1…` stay hidden, while the gas-paying EOA is public on-chain.
+1. **EOA Gas-Payer Visibility (`msg.sender`) & Built-In Relayer:** When `RELAYER_PRIVATE_KEY` is configured on the Next.js server (`/api/relay`), Private Transfers, Unshields, Note Merges, and `/pay` links are submitted by the relayer so the user's EOA never appears on-chain (and `extData.submitter` prevents tampering or front-running). Shield deposits (`publicInflow > 0`) and Direct Wallet fallback transactions are submitted by the user's connected EOA.
 2. **Client-Side `eth_getLogs` Scaling:** Scanning in 1,000-block adaptive chunks with IndexedDB caching works cleanly on testnet, while high-volume pools can experience initial sync latency or RPC rate limits.
 3. **EIP-191 Determinism Assumption:** Deterministic recovery assumes an RFC 6979-compatible EOA signer. Non-deterministic or smart-contract wallets should use the encrypted AES-256-GCM JSON vault backup on `/verify`.
 4. **Off-Chain Encryption Integrity:** `ShieldedPool.sol` binds `encryptedNotesHash` to `extDataHash` in ZK; client-side sender pre-submission verification and recipient `Poseidon4(decryptedNote) === onChainCommitment` checks reject malformed ciphertexts.
