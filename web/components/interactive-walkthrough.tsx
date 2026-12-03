@@ -30,7 +30,7 @@ const FLOW_CONFIG: Record<ShieldedFlow, FlowConfig> = {
     publicRows: [
       { key: "Contract Call", value: "tUSD8.approve + ShieldedPool.transact" },
       { key: "Public Inflow", value: "+100.00 tUSD8", mono: true },
-      { key: "Protocol Fee", value: "0.00 tUSD8 (Gas in tQDAY)", mono: true },
+      { key: "Gas Payment", value: "Paid in tQDAY (Wallet EOA)", mono: true },
       { key: "Recipient Address", value: "Private (97B Bech32m zc1…)", shielded: true },
       { key: "Event Payload", value: "2 x 384-byte encryptedNotes" },
       { key: "Merkle Update", value: "Poseidon Depth 20 (512-Root Ring)" },
@@ -58,7 +58,7 @@ const FLOW_CONFIG: Record<ShieldedFlow, FlowConfig> = {
       { key: "Gas Payer", value: "Private Relayer (Your EOA Hidden)", shielded: true },
       { key: "Private Recipient", value: "Hidden (X25519 Encrypted)", shielded: true },
       { key: "Private Amount", value: "Hidden inside Poseidon4 C", shielded: true },
-      { key: "Protocol Fee", value: "0.00 tUSD8 (Gasless)", mono: true },
+      { key: "Gas Fee", value: "0 tQDAY (Gasless via Relayer)", mono: true },
       { key: "Proof", value: "Groth16 BN254 (26,233 Constraints)" },
       { key: "Event Payload", value: "2 x 384-byte uniform ciphertexts" },
     ],
@@ -84,7 +84,7 @@ const FLOW_CONFIG: Record<ShieldedFlow, FlowConfig> = {
     publicRows: [
       { key: "Public Outflow", value: "50.00 tUSD8 to 0x…fresh", mono: true },
       { key: "Gas Payer", value: "Private Relayer (Your EOA Hidden)", shielded: true },
-      { key: "Protocol Fee", value: "0.00 tUSD8 (Gasless)", mono: true },
+      { key: "Gas Fee", value: "0 tQDAY (Gasless via Relayer)", mono: true },
       { key: "Source Input Note", value: "Unlinkable (Zero-Knowledge)", shielded: true },
       { key: "Nullifier", value: "Poseidon3(C, leafIndex, spendingKey)", mono: true },
       { key: "Pause Safety", value: "Exempt from Pausable() Block" },

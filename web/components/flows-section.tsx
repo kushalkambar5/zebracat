@@ -6,7 +6,7 @@ const SHIELDED_FLOWS = [
     title: "Deposit",
     icon: Shield02Icon,
     description:
-      "Approve tUSD8 allowance when needed and move public balance into ShieldedPool.sol via transact() as an encrypted Poseidon note commitment, paying only tQDAY gas from your EIP-1193 wallet with zero protocol fee.",
+      "Approve tUSD8 allowance when needed and move public balance into ShieldedPool.sol via transact() as an encrypted Poseidon note commitment directly from your EIP-1193 wallet.",
   },
   {
     title: "Private Transfer",

@@ -515,9 +515,9 @@ export function SendView() {
           </p>
         </div>
         <div className="py-4 sm:pl-6">
-          <p className="text-[12px] text-[var(--fg-muted)]">Fee</p>
+          <p className="text-[12px] text-[var(--fg-muted)]">Gas Fee</p>
           <p className="mt-1 font-mono text-[20px] font-medium tabular-nums text-[var(--fg)]">
-            0.00 tUSD8
+            {tab !== "shield" && useRelayer ? "Gasless" : "tQDAY"}
           </p>
         </div>
       </div>

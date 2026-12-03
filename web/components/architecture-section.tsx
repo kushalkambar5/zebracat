@@ -12,15 +12,15 @@ const ARCHITECTURE_LAYERS = [
   {
     name: "Layer 3 — QDay Aevum Contracts (44005)",
     detail:
-      "Minimal immutable contracts—ShieldedPool.sol (6,903 B), Groth16Verifier.sol (2,097 B), and linked PoseidonT3 (23,478 B) locked under 4-stack Poseidon parity—verify BN254 pairing proofs, maintain a depth-20 Merkle tree with a 512-root ring buffer, track nullifierSpent in O(1) storage, enforce Pausable controls that keep Withdrawals open, charge 0 protocol fee, and emit 384-byte encryptedNotes directly in events.",
+      "Minimal immutable contracts—ShieldedPool.sol (6,903 B), Groth16Verifier.sol (2,097 B), and linked PoseidonT3 (23,478 B) locked under 4-stack Poseidon parity—verify BN254 pairing proofs, maintain a depth-20 Merkle tree with a 512-root ring buffer, track nullifierSpent in O(1) storage, enforce Pausable controls that keep Withdrawals open, and emit 384-byte encryptedNotes directly in events.",
   },
 ];
 
 const PROTOCOL_GUARANTEES = [
   {
-    title: "Gasless Relayer & 0% Protocol Fee",
+    title: "Gasless Private Relayer",
     description:
-      "Transfers and withdrawals submit gaslessly through the built-in Private Relayer to hide your EOA on-chain—with zero indexers, zero databases, zero fee deduction from private balances, and a permissionless Direct Wallet fallback.",
+      "Transfers and withdrawals submit gaslessly through the built-in Private Relayer to hide your EOA on-chain—with zero gas fees for users, zero indexers, zero databases, and a permissionless Direct Wallet fallback.",
   },
   {
     title: "Deterministic EIP-191 Recovery & Backups",

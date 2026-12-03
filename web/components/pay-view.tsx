@@ -247,10 +247,10 @@ export function PayView() {
             </div>
             <div className="grid grid-cols-1 gap-2 py-3.5 sm:grid-cols-12">
               <dt className="text-[13px] font-medium text-[var(--fg-muted)] sm:col-span-4">
-                Fee
+                Gas Fee
               </dt>
               <dd className="font-mono text-[13px] text-[var(--fg)] sm:col-span-8">
-                {useRelayer ? "0.00 tUSD8 (Gasless)" : "0.00 tUSD8"}
+                {useRelayer ? "0 tQDAY (Gasless)" : "Paid in tQDAY"}
               </dd>
             </div>
           </dl>
