@@ -4,14 +4,12 @@ import { useMemo } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { UserIcon } from "@hugeicons/core-free-icons";
 
-interface StrokeSpec {
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
+interface DotSpec {
+  cx: number;
+  cy: number;
+  r: number;
   layer: number;
-  accent?: boolean;
-  width: number;
+  accent: boolean;
 }
 
 /** Deterministic PRNG so SSR and client hydration produce identical SVGs. */
@@ -26,58 +24,70 @@ function mulberry32(seed: number) {
   };
 }
 
-function generateCircleStrokes(seed: number, count: number): StrokeSpec[] {
+/** Evenly spread hexagonal dot grid clipped cleanly inside the circle. */
+function generateCircleDots(seed: number): DotSpec[] {
   const rand = mulberry32(seed);
-  const strokes: StrokeSpec[] = [];
-  for (let i = 0; i < count; i++) {
-    // Sample inside radius 38 around center (44, 44)
-    const angle = rand() * Math.PI * 2;
-    const radius = Math.sqrt(rand()) * 36;
-    const cx = 44 + Math.cos(angle) * radius;
-    const cy = 44 + Math.sin(angle) * radius;
-    const dir = rand() * Math.PI;
-    const len = 3.5 + rand() * 5.5;
-    const dx = Math.cos(dir) * (len / 2);
-    const dy = Math.sin(dir) * (len / 2);
-    strokes.push({
-      x1: Number((cx - dx).toFixed(2)),
-      y1: Number((cy - dy).toFixed(2)),
-      x2: Number((cx + dx).toFixed(2)),
-      y2: Number((cy + dy).toFixed(2)),
-      layer: i % 4,
-      accent: i % 11 === 0,
-      width: Number((1.2 + rand() * 0.9).toFixed(2)),
-    });
+  const dots: DotSpec[] = [];
+  const spacingX = 7.4;
+  const spacingY = 6.5;
+  const center = 44;
+  const maxRadius = 35;
+
+  let rowIdx = 0;
+  for (let y = center - maxRadius; y <= center + maxRadius; y += spacingY) {
+    const offsetX = rowIdx % 2 === 0 ? 0 : spacingX / 2;
+    for (
+      let x = center - maxRadius - spacingX;
+      x <= center + maxRadius + spacingX;
+      x += spacingX
+    ) {
+      const px = x + offsetX;
+      const dx = px - center;
+      const dy = y - center;
+      if (dx * dx + dy * dy <= maxRadius * maxRadius) {
+        dots.push({
+          cx: Number(px.toFixed(2)),
+          cy: Number(y.toFixed(2)),
+          r: Number((1.45 + rand() * 0.45).toFixed(2)),
+          layer: Math.floor(rand() * 4),
+          accent: rand() < 0.14,
+        });
+      }
+    }
+    rowIdx++;
   }
-  return strokes;
+  return dots;
 }
 
-function generateRectStrokes(seed: number, count: number): StrokeSpec[] {
+/** Evenly spread dot grid inside the rounded amount box. */
+function generateRectDots(seed: number): DotSpec[] {
   const rand = mulberry32(seed);
-  const strokes: StrokeSpec[] = [];
-  for (let i = 0; i < count; i++) {
-    const cx = 10 + rand() * 140;
-    const cy = 10 + rand() * 64;
-    // Predominantly vertical / slightly slanted strokes matching the sketch
-    const dir = Math.PI / 2 + (rand() - 0.5) * 0.55;
-    const len = 6 + rand() * 9;
-    const dx = Math.cos(dir) * (len / 2);
-    const dy = Math.sin(dir) * (len / 2);
-    strokes.push({
-      x1: Number((cx - dx).toFixed(2)),
-      y1: Number((cy - dy).toFixed(2)),
-      x2: Number((cx + dx).toFixed(2)),
-      y2: Number((cy + dy).toFixed(2)),
-      layer: i % 4,
-      accent: i % 12 === 0,
-      width: Number((1.3 + rand() * 0.9).toFixed(2)),
-    });
+  const dots: DotSpec[] = [];
+  const cols = 16;
+  const rows = 8;
+  const padX = 13;
+  const padY = 12;
+  const stepX = (160 - padX * 2) / (cols - 1);
+  const stepY = (84 - padY * 2) / (rows - 1);
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const cx = padX + c * stepX;
+      const cy = padY + r * stepY;
+      dots.push({
+        cx: Number(cx.toFixed(2)),
+        cy: Number(cy.toFixed(2)),
+        r: Number((1.5 + rand() * 0.45).toFixed(2)),
+        layer: Math.floor(rand() * 4),
+        accent: rand() < 0.14,
+      });
+    }
   }
-  return strokes;
+  return dots;
 }
 
 function ScrambledCircle({ seed, clipId }: { seed: number; clipId: string }) {
-  const strokes = useMemo(() => generateCircleStrokes(seed, 72), [seed]);
+  const dots = useMemo(() => generateCircleDots(seed), [seed]);
 
   return (
     <div
@@ -96,19 +106,16 @@ function ScrambledCircle({ seed, clipId }: { seed: number; clipId: string }) {
         <g clipPath={`url(#${clipId})`}>
           {[0, 1, 2, 3].map((layer) => (
             <g key={layer} className={`zc-scramble-layer-${layer}`}>
-              {strokes
-                .filter((s) => s.layer === layer)
-                .map((s, idx) => (
-                  <line
+              {dots
+                .filter((d) => d.layer === layer)
+                .map((d, idx) => (
+                  <circle
                     key={idx}
-                    x1={s.x1}
-                    y1={s.y1}
-                    x2={s.x2}
-                    y2={s.y2}
-                    stroke={s.accent ? "var(--accent)" : "currentColor"}
-                    strokeWidth={s.width}
-                    strokeLinecap="round"
-                    strokeOpacity={s.accent ? 0.85 : 0.72}
+                    cx={d.cx}
+                    cy={d.cy}
+                    r={d.r}
+                    fill={d.accent ? "var(--accent)" : "currentColor"}
+                    fillOpacity={d.accent ? 0.85 : 0.72}
                   />
                 ))}
             </g>
@@ -120,7 +127,7 @@ function ScrambledCircle({ seed, clipId }: { seed: number; clipId: string }) {
 }
 
 function ScrambledBox({ seed, clipId }: { seed: number; clipId: string }) {
-  const strokes = useMemo(() => generateRectStrokes(seed, 108), [seed]);
+  const dots = useMemo(() => generateRectDots(seed), [seed]);
 
   return (
     <div
@@ -139,19 +146,16 @@ function ScrambledBox({ seed, clipId }: { seed: number; clipId: string }) {
         <g clipPath={`url(#${clipId})`}>
           {[0, 1, 2, 3].map((layer) => (
             <g key={layer} className={`zc-scramble-layer-${layer}`}>
-              {strokes
-                .filter((s) => s.layer === layer)
-                .map((s, idx) => (
-                  <line
+              {dots
+                .filter((d) => d.layer === layer)
+                .map((d, idx) => (
+                  <circle
                     key={idx}
-                    x1={s.x1}
-                    y1={s.y1}
-                    x2={s.x2}
-                    y2={s.y2}
-                    stroke={s.accent ? "var(--accent)" : "currentColor"}
-                    strokeWidth={s.width}
-                    strokeLinecap="round"
-                    strokeOpacity={s.accent ? 0.85 : 0.72}
+                    cx={d.cx}
+                    cy={d.cy}
+                    r={d.r}
+                    fill={d.accent ? "var(--accent)" : "currentColor"}
+                    fillOpacity={d.accent ? 0.85 : 0.72}
                   />
                 ))}
             </g>
@@ -162,13 +166,7 @@ function ScrambledBox({ seed, clipId }: { seed: number; clipId: string }) {
   );
 }
 
-function DashedConnector({
-  accent = false,
-  delay = false,
-}: {
-  accent?: boolean;
-  delay?: boolean;
-}) {
+function DashedConnector({ accent = false }: { accent?: boolean }) {
   return (
     <div
       aria-hidden="true"
@@ -185,20 +183,13 @@ function DashedConnector({
           x2="160"
           y2="8"
           stroke={accent ? "var(--accent)" : "var(--fg-muted)"}
-          strokeOpacity={accent ? 0.45 : 0.45}
+          strokeOpacity={0.45}
           strokeWidth="1.75"
           strokeDasharray="6 6"
           strokeLinecap="round"
           className="zc-dash-flow"
         />
       </svg>
-      <span
-        className={`zc-travel-dot pointer-events-none absolute top-1/2 left-1 h-2 w-2 -translate-y-1/2 rounded-full sm:left-3 ${
-          accent
-            ? "bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]"
-            : "bg-[var(--fg)]"
-        } ${delay ? "zc-travel-dot-delayed" : ""}`}
-      />
     </div>
   );
 }
@@ -251,11 +242,11 @@ export function PrivacyComparisonSection() {
                   </span>
                 </div>
                 <span className="text-[11px] text-[var(--fg-muted)] sm:text-[12px]">
-                  Exposed Amount
+                  Exposed Amount & Token
                 </span>
               </div>
 
-              <DashedConnector delay />
+              <DashedConnector />
 
               {/* Bob */}
               <div className="flex flex-col items-center gap-2">
@@ -302,11 +293,11 @@ export function PrivacyComparisonSection() {
               <div className="flex flex-col items-center gap-2">
                 <ScrambledBox seed={224737} clipId="zc-amount-clip" />
                 <span className="text-[11px] text-[var(--fg-muted)] sm:text-[12px]">
-                  Hidden Amount
+                  Hidden Amount &amp; Token
                 </span>
               </div>
 
-              <DashedConnector accent delay />
+              <DashedConnector accent />
 
               {/* Scrambled Recipient */}
               <div className="flex flex-col items-center gap-2">
