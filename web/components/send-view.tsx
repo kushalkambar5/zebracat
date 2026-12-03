@@ -39,7 +39,6 @@ import {
 import { generateTransactProof, prepareTransactPayload } from "@/lib/zk";
 
 type SendTab = "shield" | "transfer" | "unshield";
-type SubmissionMode = "relayer" | "direct";
 
 export function SendView() {
   const mounted = useMounted();
@@ -70,7 +69,6 @@ export function SendView() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [relayerStatus, setRelayerStatus] = useState<RelayerStatus | null>(null);
-  const [submissionMode, setSubmissionMode] = useState<SubmissionMode>("relayer");
 
   useEffect(() => {
     let active = true;
@@ -85,9 +83,8 @@ export function SendView() {
   const relayerAvailable = Boolean(
     relayerStatus?.enabled && relayerStatus.relayerAddress
   );
-  const useRelayer =
-    tab !== "shield" && relayerAvailable && submissionMode === "relayer";
-  const mergeUsesRelayer = relayerAvailable && submissionMode === "relayer";
+  const useRelayer = tab !== "shield" && relayerAvailable;
+  const mergeUsesRelayer = relayerAvailable;
 
   const { data: walletTusd8, refetch: refetchWalletTusd8 } = useReadContract({
     address: TUSD8_ADDRESS,
@@ -728,38 +725,9 @@ export function SendView() {
                     </p>
                   </div>
                   {relayerAvailable ? (
-                    <div
-                      role="radiogroup"
-                      aria-label="Gas fee mode"
-                      className="grid w-full shrink-0 grid-cols-2 gap-1 rounded-[8px] border border-[var(--border)] bg-[var(--bg-elevated)] p-0.5 sm:inline-flex sm:w-auto"
-                    >
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-checked={submissionMode === "relayer"}
-                        onClick={() => setSubmissionMode("relayer")}
-                        className={`h-8 cursor-pointer rounded-[6px] px-2.5 text-[12px] font-medium transition-colors sm:h-7 ${
-                          submissionMode === "relayer"
-                            ? "bg-[var(--cta-bg)] text-[var(--cta-fg)]"
-                            : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
-                        }`}
-                      >
-                        Gasless
-                      </button>
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-checked={submissionMode === "direct"}
-                        onClick={() => setSubmissionMode("direct")}
-                        className={`h-8 cursor-pointer rounded-[6px] px-2.5 text-[12px] font-medium transition-colors sm:h-7 ${
-                          submissionMode === "direct"
-                            ? "bg-[var(--cta-bg)] text-[var(--cta-fg)]"
-                            : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
-                        }`}
-                      >
-                        My Wallet
-                      </button>
-                    </div>
+                    <span className="inline-flex h-7 w-fit shrink-0 items-center rounded-[6px] bg-[var(--cta-bg)] px-2.5 text-[12px] font-medium text-[var(--cta-fg)]">
+                      Gasless
+                    </span>
                   ) : null}
                 </div>
               </div>
