@@ -27,20 +27,24 @@ export function WalletRouteGuard({ children }: { children: ReactNode }) {
     }
   }, [isHomePage, isReady, hasWallet, router]);
 
-  if (isHomePage) {
-    return <>{children}</>;
-  }
+  const shouldGate = !isHomePage && (!isReady || !hasWallet);
 
-  if (!isReady || !hasWallet) {
-    return (
+  return (
+    <>
       <div
-        className="flex min-h-screen items-center justify-center bg-[var(--bg)] text-[var(--fg-muted)]"
-        aria-busy="true"
+        className={shouldGate ? "hidden" : "contents"}
+        aria-hidden={shouldGate || undefined}
       >
-        <span className="text-[14px]">Checking wallet connection…</span>
+        {children}
       </div>
-    );
-  }
-
-  return <>{children}</>;
+      {shouldGate && (
+        <div
+          className="flex min-h-screen items-center justify-center bg-[var(--bg)] text-[var(--fg-muted)]"
+          aria-busy="true"
+        >
+          <span className="text-[14px]">Checking wallet connection…</span>
+        </div>
+      )}
+    </>
+  );
 }

@@ -1,7 +1,8 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
-import type { Address } from "viem";
+import type { Address, Hex } from "viem";
 import { bytesToHex, hexToBytes, utf8ToBytes, type ZebracatKeySet } from "./keys";
 import type { ShieldedNoteRecord } from "./notes";
+import type { RawTransactLog } from "./sync";
 
 const DB_NAME = "zebracat-vault-v1";
 const DB_VERSION = 1;
@@ -37,6 +38,17 @@ interface ZebracatVaultDB extends DBSchema {
 export interface OwnerVaultPayload {
   notes: ShieldedNoteRecord[];
   spentNullifiers: bigint[];
+  transactLogs?: RawTransactLog[];
+  nullifierTxMap?: Record<string, string>;
+}
+
+interface SerializedTransactLog {
+  submitter: Address;
+  publicInflow: string;
+  publicOutflow: string;
+  firstLeafIndex: number;
+  txHash: Hex;
+  blockNumber: string;
 }
 
 interface SerializedNoteRecord {
@@ -63,6 +75,8 @@ interface SerializedOwnerVaultPayload {
   version: 1;
   notes: SerializedNoteRecord[];
   spentNullifiers: string[];
+  transactLogs?: SerializedTransactLog[];
+  nullifierTxMap?: Record<string, string>;
 }
 
 function toArrayBuffer(u8: Uint8Array): ArrayBuffer {
@@ -113,11 +127,39 @@ function deserializeNote(s: SerializedNoteRecord): ShieldedNoteRecord {
   };
 }
 
+function serializeTransactLog(t: RawTransactLog): SerializedTransactLog {
+  return {
+    submitter: t.submitter,
+    publicInflow: t.publicInflow.toString(),
+    publicOutflow: t.publicOutflow.toString(),
+    firstLeafIndex: t.firstLeafIndex,
+    txHash: t.txHash,
+    blockNumber: t.blockNumber.toString(),
+  };
+}
+
+function deserializeTransactLog(s: SerializedTransactLog): RawTransactLog {
+  return {
+    submitter: s.submitter,
+    publicInflow: BigInt(s.publicInflow),
+    publicOutflow: BigInt(s.publicOutflow),
+    firstLeafIndex: s.firstLeafIndex,
+    txHash: s.txHash,
+    blockNumber: BigInt(s.blockNumber),
+  };
+}
+
 function serializeVaultPayload(payload: OwnerVaultPayload): string {
   const data: SerializedOwnerVaultPayload = {
     version: 1,
     notes: payload.notes.map(serializeNote),
     spentNullifiers: payload.spentNullifiers.map((nf) => nf.toString()),
+    ...(payload.transactLogs !== undefined
+      ? { transactLogs: payload.transactLogs.map(serializeTransactLog) }
+      : {}),
+    ...(payload.nullifierTxMap !== undefined
+      ? { nullifierTxMap: payload.nullifierTxMap }
+      : {}),
   };
   return JSON.stringify(data);
 }
@@ -130,6 +172,13 @@ function deserializeVaultPayload(json: string): OwnerVaultPayload {
   return {
     notes: raw.notes.map(deserializeNote),
     spentNullifiers: raw.spentNullifiers.map((nf) => BigInt(nf)),
+    transactLogs: Array.isArray(raw.transactLogs)
+      ? raw.transactLogs.map(deserializeTransactLog)
+      : undefined,
+    nullifierTxMap:
+      raw.nullifierTxMap && typeof raw.nullifierTxMap === "object"
+        ? raw.nullifierTxMap
+        : undefined,
   };
 }
 

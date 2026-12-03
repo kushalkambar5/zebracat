@@ -28,6 +28,7 @@ export function DashboardView() {
   const {
     keys,
     notes,
+    transactions,
     tree,
     shieldedBalance,
     lastSyncedBlock,
@@ -71,9 +72,7 @@ export function DashboardView() {
     }
   }
 
-  const recentNotes = [...notes]
-    .sort((a, b) => Number(b.blockNumber - a.blockNumber) || b.leafIndex - a.leafIndex)
-    .slice(0, 5);
+  const recentTransactions = transactions.slice(0, 5);
 
   const syncStageText = syncProgress
     ? syncProgress.phase === "scanning"
@@ -310,58 +309,71 @@ export function DashboardView() {
 
         {!keys ? (
           <p className="mt-4 text-[14px] text-[var(--fg-muted)]">
-            Unlock your shielded identity above to view locally decrypted incoming and outgoing notes.
+            Unlock your shielded identity above to view your locally decrypted transaction history.
           </p>
-        ) : recentNotes.length === 0 ? (
+        ) : recentTransactions.length === 0 ? (
           <p className="mt-4 text-[14px] text-[var(--fg-muted)]">
-            No shielded notes found yet. Shield tUSD8 on the Send page or share your Receive QR code.
+            No shielded transactions found yet. Deposit tUSD8 on the Send page or share your Receive QR code.
           </p>
         ) : (
           <div className="mt-4 divide-y divide-[var(--border)] border-y border-[var(--border)]">
-            {recentNotes.map((note) => (
-              <div
-                key={note.id}
-                className="flex flex-col justify-between gap-2 py-4 sm:flex-row sm:items-center"
-              >
-                <div>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="text-[14px] font-medium text-[var(--fg)]">
-                      {note.direction === "incoming" ? "Received" : "Sent"}
-                    </span>
-                    <span className="font-mono text-[14px] tabular-nums text-[var(--fg)]">
-                      {formatTusd8(note.amount)} tUSD8
-                    </span>
-                    <span className="rounded-[4px] border border-[var(--border)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--fg-muted)]">
-                      {note.senderStatus === "verified"
-                        ? "Verified Sender"
-                        : note.senderStatus === "tampered"
-                          ? "Tampered Attribution"
-                          : "Anonymous"}
-                    </span>
-                    {note.direction === "incoming" ? (
-                      <span className="text-[12px] text-[var(--fg-muted)]">
-                        {note.spent ? "Spent" : "Spendable"}
-                      </span>
-                    ) : null}
-                  </div>
-                  {note.memo ? (
-                    <p className="mt-1 text-[13px] text-[var(--fg-muted)]">
-                      Memo: {note.memo}
-                    </p>
-                  ) : null}
-                </div>
-
-                <a
-                  href={explorerTxUrl(note.txHash)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-mono text-[12px] text-[var(--fg-muted)] underline decoration-[var(--border-strong)] underline-offset-4 hover:text-[var(--fg)]"
+            {recentTransactions.map((tx) => {
+              const signedAmount =
+                tx.amount === 0n
+                  ? "—"
+                  : `${tx.balanceImpact === "in" ? "+" : tx.balanceImpact === "out" ? "-" : ""}${formatTusd8(tx.amount)} tUSD8`;
+              return (
+                <div
+                  key={tx.txHash}
+                  className="flex flex-col justify-between gap-2 py-4 sm:flex-row sm:items-center"
                 >
-                  <span>{shortenHex(note.txHash)}</span>
-                  <HugeiconsIcon icon={Link01Icon} size={12} strokeWidth={1.7} color="currentColor" aria-hidden="true" />
-                </a>
-              </div>
-            ))}
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[14px] font-medium text-[var(--fg)]">
+                        {tx.headline}
+                      </span>
+                      <span className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--fg-muted)]">
+                        {tx.badgeLabel}
+                      </span>
+                      {(tx.type === "sent" || tx.type === "received") && tx.senderStatus ? (
+                        <span className="rounded-[4px] border border-[var(--border)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--fg-muted)]">
+                          {tx.senderStatus === "verified"
+                            ? "Verified Sender"
+                            : tx.senderStatus === "tampered"
+                              ? "Tampered Attribution"
+                              : "Anonymous"}
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="mt-1 text-[13px] text-[var(--fg-muted)]">
+                      {tx.subtitle}
+                      {tx.memo ? ` · Memo: ${tx.memo}` : ""}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-4">
+                    <span
+                      className={`font-mono text-[13px] font-medium tabular-nums ${
+                        tx.balanceImpact === "in"
+                          ? "text-[var(--fg)]"
+                          : "text-[var(--fg-muted)]"
+                      }`}
+                    >
+                      {signedAmount}
+                    </span>
+                    <a
+                      href={explorerTxUrl(tx.txHash)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-mono text-[12px] text-[var(--fg-muted)] underline decoration-[var(--border-strong)] underline-offset-4 hover:text-[var(--fg)]"
+                    >
+                      <span>{shortenHex(tx.txHash)}</span>
+                      <HugeiconsIcon icon={Link01Icon} size={12} strokeWidth={1.7} color="currentColor" aria-hidden="true" />
+                    </a>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </section>

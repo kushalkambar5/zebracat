@@ -30,10 +30,20 @@ export interface RawNullifierLog {
   blockNumber: bigint;
 }
 
+export interface RawTransactLog {
+  submitter: Address;
+  publicInflow: bigint;
+  publicOutflow: bigint;
+  firstLeafIndex: number;
+  txHash: Hex;
+  blockNumber: bigint;
+}
+
 export interface SyncRpcAdapter {
   getBlockNumber(): Promise<bigint>;
   getCommitmentLogs(fromBlock: bigint, toBlock: bigint): Promise<RawCommitmentLog[]>;
   getNullifierLogs(fromBlock: bigint, toBlock: bigint): Promise<RawNullifierLog[]>;
+  getTransactLogs?(fromBlock: bigint, toBlock: bigint): Promise<RawTransactLog[]>;
   getLastRoot(): Promise<bigint>;
 }
 
@@ -47,8 +57,11 @@ export function createViemSyncAdapter(
   const nullifierEvent = SHIELDED_POOL_ABI.find(
     (item) => item.type === "event" && item.name === "NewNullifier"
   );
-  if (!commitmentEvent || !nullifierEvent) {
-    throw new Error("Missing NewCommitment/NewNullifier ABI definitions");
+  const transactEvent = SHIELDED_POOL_ABI.find(
+    (item) => item.type === "event" && item.name === "Transact"
+  );
+  if (!commitmentEvent || !nullifierEvent || !transactEvent) {
+    throw new Error("Missing NewCommitment/NewNullifier/Transact ABI definitions");
   }
 
   return {
@@ -79,6 +92,22 @@ export function createViemSyncAdapter(
       });
       return logs.map((log) => ({
         nullifier: BigInt(log.args.nullifier!),
+        txHash: log.transactionHash,
+        blockNumber: log.blockNumber,
+      }));
+    },
+    async getTransactLogs(fromBlock, toBlock) {
+      const logs = await publicClient.getLogs({
+        address: poolAddress,
+        event: transactEvent,
+        fromBlock,
+        toBlock,
+      });
+      return logs.map((log) => ({
+        submitter: log.args.submitter!,
+        publicInflow: BigInt(log.args.publicInflow!),
+        publicOutflow: BigInt(log.args.publicOutflow!),
+        firstLeafIndex: Number(log.args.firstLeafIndex!),
         txHash: log.transactionHash,
         blockNumber: log.blockNumber,
       }));
@@ -150,6 +179,8 @@ export interface SyncPoolParams {
   cachedLeaves?: bigint[];
   cachedNotes?: ShieldedNoteRecord[];
   cachedSpentNullifiers?: bigint[];
+  cachedTransactLogs?: RawTransactLog[];
+  cachedNullifierTxMap?: Record<string, string>;
   lastSyncedBlock?: bigint;
   maxChunkSize?: bigint;
   onProgress?: (progress: SyncProgress) => void;
@@ -159,6 +190,8 @@ export interface SyncPoolResult {
   tree: PoseidonMerkleTree;
   notes: ShieldedNoteRecord[];
   spentNullifiers: bigint[];
+  transactLogs: RawTransactLog[];
+  nullifierTxMap: Record<string, string>;
   lastSyncedBlock: bigint;
   onChainRoot: bigint;
   rootParityOk: boolean;
@@ -215,6 +248,8 @@ export async function syncPoolState(params: SyncPoolParams): Promise<SyncPoolRes
     cachedLeaves = [],
     cachedNotes = [],
     cachedSpentNullifiers = [],
+    cachedTransactLogs,
+    cachedNullifierTxMap,
     lastSyncedBlock,
     maxChunkSize = DEFAULT_LOG_CHUNK_SIZE,
     onProgress,
@@ -226,6 +261,12 @@ export async function syncPoolState(params: SyncPoolParams): Promise<SyncPoolRes
     lastSyncedBlock !== undefined && lastSyncedBlock > rewindThreshold
       ? lastSyncedBlock - REORG_REWIND_BLOCKS
       : deployBlock;
+
+  // One-time backfill when upgrading an existing cached vault that pre-dates Transact / nullifierTxMap tracking
+  const needsMetadataBackfill =
+    lastSyncedBlock !== undefined &&
+    (cachedTransactLogs === undefined || cachedNullifierTxMap === undefined);
+  const metadataScanFrom = needsMetadataBackfill ? deployBlock : scanFrom;
 
   const commitmentLogs =
     scanFrom <= headBlock
@@ -245,12 +286,22 @@ export async function syncPoolState(params: SyncPoolParams): Promise<SyncPoolRes
       : [];
 
   const nullifierLogs =
-    scanFrom <= headBlock
+    metadataScanFrom <= headBlock
       ? await fetchLogsChunked(
-          scanFrom,
+          metadataScanFrom,
           headBlock,
           maxChunkSize,
           (from, to) => adapter.getNullifierLogs(from, to)
+        )
+      : [];
+
+  const fetchedTransactLogs =
+    adapter.getTransactLogs && metadataScanFrom <= headBlock
+      ? await fetchLogsChunked(
+          metadataScanFrom,
+          headBlock,
+          maxChunkSize,
+          (from, to) => adapter.getTransactLogs!(from, to)
         )
       : [];
 
@@ -277,8 +328,20 @@ export async function syncPoolState(params: SyncPoolParams): Promise<SyncPoolRes
   const tree = new PoseidonMerkleTree(leaves);
 
   const spentSet = new Set<bigint>(cachedSpentNullifiers);
+  const allNullifierTxMap = new Map<string, string>(
+    Object.entries(cachedNullifierTxMap ?? {})
+  );
   for (const nfLog of nullifierLogs) {
     spentSet.add(nfLog.nullifier);
+    allNullifierTxMap.set(nfLog.nullifier.toString(), nfLog.txHash);
+  }
+
+  const allTransactMap = new Map<string, RawTransactLog>();
+  for (const txLog of cachedTransactLogs ?? []) {
+    allTransactMap.set(txLog.txHash.toLowerCase(), txLog);
+  }
+  for (const txLog of fetchedTransactLogs) {
+    allTransactMap.set(txLog.txHash.toLowerCase(), txLog);
   }
 
   // Index existing notes by id, dropping any invalidated by a reorg
@@ -350,6 +413,29 @@ export async function syncPoolState(params: SyncPoolParams): Promise<SyncPoolRes
     })
     .sort((a, b) => a.leafIndex - b.leafIndex);
 
+  // Retain only nullifier->txHash mappings and Transact logs relevant to this owner's activity
+  const nullifierTxMap: Record<string, string> = {};
+  const relevantTxHashes = new Set<string>();
+  for (const n of notes) {
+    relevantTxHashes.add(n.txHash.toLowerCase());
+    if (n.nullifier !== undefined) {
+      const nfKey = n.nullifier.toString();
+      const spentTx = allNullifierTxMap.get(nfKey);
+      if (spentTx) {
+        nullifierTxMap[nfKey] = spentTx;
+        relevantTxHashes.add(spentTx.toLowerCase());
+      }
+    }
+  }
+  const transactLogs: RawTransactLog[] = [];
+  for (const txKey of relevantTxHashes) {
+    const txLog = allTransactMap.get(txKey);
+    if (txLog) {
+      transactLogs.push(txLog);
+    }
+  }
+  transactLogs.sort((a, b) => Number(a.blockNumber - b.blockNumber) || a.firstLeafIndex - b.firstLeafIndex);
+
   onProgress?.({
     phase: "verifying",
     scannedBlock: headBlock,
@@ -364,6 +450,8 @@ export async function syncPoolState(params: SyncPoolParams): Promise<SyncPoolRes
     tree,
     notes,
     spentNullifiers: Array.from(spentSet),
+    transactLogs,
+    nullifierTxMap,
     lastSyncedBlock: headBlock,
     onChainRoot,
     rootParityOk,

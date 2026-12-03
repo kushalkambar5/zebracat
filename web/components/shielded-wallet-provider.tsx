@@ -12,12 +12,14 @@ import {
 } from "react";
 import type { Hex } from "viem";
 import { useConnection, useSignMessage } from "wagmi";
+import { buildActivityTransactions, type ActivityTransaction } from "@/lib/activity";
 import { deriveKeysFromSignature, RECOVERY_MESSAGE, type ZebracatKeySet } from "@/lib/keys";
 import { PoseidonMerkleTree } from "@/lib/merkle";
 import { getShieldedBalance, type ShieldedNoteRecord } from "@/lib/notes";
 import {
   createViemSyncAdapter,
   syncPoolState,
+  type RawTransactLog,
   type SyncProgress,
 } from "@/lib/sync";
 import {
@@ -40,6 +42,7 @@ import {
 export interface ShieldedWalletContextValue {
   keys: ZebracatKeySet | null;
   notes: ShieldedNoteRecord[];
+  transactions: ActivityTransaction[];
   tree: PoseidonMerkleTree;
   spentNullifiers: bigint[];
   shieldedBalance: bigint;
@@ -67,6 +70,8 @@ export function ShieldedWalletProvider({ children }: { children: ReactNode }) {
 
   const [keys, setKeys] = useState<ZebracatKeySet | null>(null);
   const [notes, setNotes] = useState<ShieldedNoteRecord[]>([]);
+  const [transactLogs, setTransactLogs] = useState<RawTransactLog[]>([]);
+  const [nullifierTxMap, setNullifierTxMap] = useState<Record<string, string>>({});
   const [tree, setTree] = useState<PoseidonMerkleTree>(() => new PoseidonMerkleTree());
   const [spentNullifiers, setSpentNullifiers] = useState<bigint[]>([]);
   const [lastSyncedBlock, setLastSyncedBlock] = useState<bigint | null>(null);
@@ -83,6 +88,8 @@ export function ShieldedWalletProvider({ children }: { children: ReactNode }) {
   const resetReactSessionState = useCallback(() => {
     setKeys(null);
     setNotes([]);
+    setTransactLogs([]);
+    setNullifierTxMap({});
     setTree(new PoseidonMerkleTree());
     setSpentNullifiers([]);
     setLastSyncedBlock(null);
@@ -136,12 +143,16 @@ export function ShieldedWalletProvider({ children }: { children: ReactNode }) {
           cachedLeaves: cachedMerkle?.leaves,
           cachedNotes: cachedVault?.notes,
           cachedSpentNullifiers: cachedVault?.spentNullifiers,
+          cachedTransactLogs: cachedVault?.transactLogs,
+          cachedNullifierTxMap: cachedVault?.nullifierTxMap,
           lastSyncedBlock: cachedMerkle?.lastSyncedBlock,
           onProgress: (prog) => setSyncProgress(prog),
         });
 
         setTree(result.tree);
         setNotes(result.notes);
+        setTransactLogs(result.transactLogs);
+        setNullifierTxMap(result.nullifierTxMap);
         setSpentNullifiers(result.spentNullifiers);
         setLastSyncedBlock(result.lastSyncedBlock);
         setRootParityOk(result.rootParityOk);
@@ -161,6 +172,8 @@ export function ShieldedWalletProvider({ children }: { children: ReactNode }) {
           payload: {
             notes: result.notes,
             spentNullifiers: result.spentNullifiers,
+            transactLogs: result.transactLogs,
+            nullifierTxMap: result.nullifierTxMap,
           },
         });
       } catch (err) {
@@ -201,6 +214,8 @@ export function ShieldedWalletProvider({ children }: { children: ReactNode }) {
         }).catch(() => null);
         if (cachedVault) {
           setNotes(cachedVault.notes);
+          setTransactLogs(cachedVault.transactLogs ?? []);
+          setNullifierTxMap(cachedVault.nullifierTxMap ?? {});
           setSpentNullifiers(cachedVault.spentNullifiers);
         }
         await syncNow(derived);
@@ -228,6 +243,8 @@ export function ShieldedWalletProvider({ children }: { children: ReactNode }) {
   const wipeLocalCache = useCallback(async () => {
     await wipeAllVaultData();
     setNotes([]);
+    setTransactLogs([]);
+    setNullifierTxMap({});
     setTree(new PoseidonMerkleTree());
     setSpentNullifiers([]);
     setLastSyncedBlock(null);
@@ -265,11 +282,24 @@ export function ShieldedWalletProvider({ children }: { children: ReactNode }) {
   );
 
   const shieldedBalance = useMemo(() => getShieldedBalance(notes), [notes]);
+  const transactions = useMemo(
+    () =>
+      keys
+        ? buildActivityTransactions({
+            notes,
+            myOwnerPubKey: keys.ownerPubKey,
+            transactLogs,
+            nullifierTxMap,
+          })
+        : [],
+    [keys, notes, transactLogs, nullifierTxMap]
+  );
 
   const value = useMemo<ShieldedWalletContextValue>(
     () => ({
       keys,
       notes,
+      transactions,
       tree,
       spentNullifiers,
       shieldedBalance,
@@ -290,6 +320,7 @@ export function ShieldedWalletProvider({ children }: { children: ReactNode }) {
     [
       keys,
       notes,
+      transactions,
       tree,
       spentNullifiers,
       shieldedBalance,
